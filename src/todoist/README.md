@@ -2,8 +2,6 @@
 
 Sends your confirmed Texzel tasks to a Todoist project, and marks them done in Texzel when you finish them in Todoist.
 
-This extension ships inside the Texzel server, so you do not install it from here.
-
 ## Set up
 
 1. In Todoist, open Settings, then Integrations, then Developer, and copy the API token.

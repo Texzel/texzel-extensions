@@ -2,8 +2,6 @@
 
 Sends a notice from a Texzel workflow to [ntfy](https://ntfy.sh) or [Apprise](https://github.com/caronc/apprise-api). ntfy sends push messages to your phone. Apprise passes a message on to many other services.
 
-This extension ships inside the Texzel server, so you do not install it from here.
-
 ## Set up
 
 Fill in the ntfy address and topic, the Apprise address, or both. With neither, a notice only shows in Activity.

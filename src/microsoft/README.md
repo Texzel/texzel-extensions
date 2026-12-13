@@ -2,8 +2,6 @@
 
 Syncs your Texzel tasks with Microsoft To Do, and reads your Outlook calendar so that Texzel knows which meeting a recording belongs to. It uses Microsoft Graph, Microsoft's API for both.
 
-This extension ships inside the Texzel server, so you do not install it from here.
-
 ## Set up
 
 Texzel has no shared Microsoft app, so you register your own. It is free.

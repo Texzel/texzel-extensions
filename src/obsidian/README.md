@@ -2,8 +2,6 @@
 
 Holds the rules for a Texzel note in [Obsidian](https://obsidian.md): Texzel changes its own block and its own keys, and every other byte of the note stays as you left it.
 
-This extension ships inside the Texzel server, so you do not install it from here.
-
 ## How a note is built
 
 Texzel owns two parts of a note:

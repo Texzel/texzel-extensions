@@ -2,8 +2,6 @@
 
 Syncs your Texzel tasks with a CalDAV task list, and reads your calendar events so that Texzel knows which meeting a recording belongs to. CalDAV is the open calendar standard that Nextcloud, Radicale, Fastmail and many others speak.
 
-This extension ships inside the Texzel server, so you do not install it from here.
-
 ## Set up
 
 1. In your calendar server, make an app password. Do not use your main password.

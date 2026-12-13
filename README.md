@@ -18,8 +18,6 @@ Texzel is a self-hosted server that turns recordings into transcripts, tasks and
 
 Each folder has its own README with the setup, the settings, the permissions and the limits.
 
-All of them except Finlynq already ship inside the Texzel server, so you do not install those from here.
-
 ## Build
 
 You need Python 3.12 or 3.13 and git.
@@ -51,15 +49,11 @@ You need a Texzel server that runs in Docker, a package from the step above, and
    .venv/bin/texzel ext install dist/finlynq-0.1.0.tzx --server https://texzel.example.com
    ```
 
-2. In Texzel, open Settings, then Extensions, then Installed. The extension waits for you there, and nothing of it has run yet.
+2. In Texzel, open Settings, then Extensions, then Installed. The extension waits for you there with the label "Unlisted, not reviewed", because a package that you build yourself has no signature.
 3. Read the permissions, type the id of the extension (`finlynq`) and press Install.
 4. Fill in the settings, sign in and press Test.
 
 To update, build the newer version and install it the same way.
-
-## Signed releases
-
-Packages that you build yourself have no signature, so Texzel shows them as "Unlisted, not reviewed". Signed packages, and a catalog that a Texzel server can add by its address, are the next step for this repository.
 
 ## Add or change an extension
 

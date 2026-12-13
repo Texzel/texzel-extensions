@@ -2,9 +2,9 @@
 
 Keeps the books on your own [Finlynq](https://github.com/finlynq/finlynq) server. It saves and corrects entries, handles budgets, goals, subscriptions, loans and investments, and reads Finlynq's reports. Finlynq is a self-hosted money tracker. It keeps your books and never moves real money.
 
-This extension does not ship with the Texzel server. [Build it](../../README.md#build) and [install it](../../README.md#install) yourself for now.
-
 ## Set up
+
+[Build](../../README.md#build) and [install](../../README.md#install) the extension first.
 
 1. In Finlynq, open Settings and make an API key. It starts with `pf_`. Finlynq keeps one key for each account, so a new key stops the old one in every program that uses it.
 2. In Texzel, enter the address of your Finlynq server and sign in with the key.

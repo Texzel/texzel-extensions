@@ -2,8 +2,6 @@
 
 Posts Texzel events to one address of yours as JSON, signed the [Standard Webhooks](https://www.standardwebhooks.com/) way, so your receiver can check that a message really came from your server.
 
-This extension ships inside the Texzel server, so you do not install it from here.
-
 ## Set up
 
 Enter the address that gets the events, and a signing secret that starts with `whsec_`. Your receiver needs the same secret.
