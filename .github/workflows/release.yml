@@ -1,0 +1,79 @@
+# Release one extension that lives in src/<id>. Push a tag named <id>-v<version>, for example io.github.your-account.hello-v0.1.0.
+# The job tests and packages the extension, signs the package with the repo key, makes a GitHub release with the .tzx and .minisig,
+# adds the version to extensions/<id>.yaml on main, then starts publish.yml to rebuild and sign repo.json and publish it.
+name: release
+
+on:
+  push:
+    tags: ["*-v[0-9]*"]
+
+concurrency:
+  group: texzel-repo-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write  # to start publish.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The tag must be on the default branch
+        run: |
+          git fetch origin "${{ github.event.repository.default_branch }}"
+          git merge-base --is-ancestor "$GITHUB_SHA" "origin/${{ github.event.repository.default_branch }}"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Read the tag
+        id: tag
+        run: python tools/tag_info.py "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: texzel ext test --path "${{ steps.tag.outputs.path }}"
+      - name: Package
+        run: texzel ext package --path "${{ steps.tag.outputs.path }}" --out dist
+      # Signs with the repo key. After a repo key rotation, keep the old key as TEXZEL_EXT_SECRET_KEY (and TEXZEL_EXT_KEY_PASSWORD),
+      # because the extensions that were first signed with the old repo key stay pinned to it. See "Rotating the repo key" in the README.
+      - name: Sign the package
+        env:
+          KEY: ${{ secrets.TEXZEL_EXT_SECRET_KEY || secrets.TEXZEL_REPO_SECRET_KEY }}
+          TEXZEL_EXT_KEY_PASSWORD: ${{ secrets.TEXZEL_EXT_SECRET_KEY && secrets.TEXZEL_EXT_KEY_PASSWORD || secrets.TEXZEL_REPO_KEY_PASSWORD }}
+          TZX: dist/${{ steps.tag.outputs.id }}-${{ steps.tag.outputs.version }}.tzx
+        run: |
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/repo.key"
+          texzel ext sign "$TZX" --key "$RUNNER_TEMP/repo.key"
+          rm -f "$RUNNER_TEMP/repo.key"
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TZX: dist/${{ steps.tag.outputs.id }}-${{ steps.tag.outputs.version }}.tzx
+        run: gh release create "$GITHUB_REF_NAME" "$TZX" "$TZX.minisig" --title "${{ steps.tag.outputs.id }} ${{ steps.tag.outputs.version }}" --notes "Package and signature for ${{ steps.tag.outputs.id }} ${{ steps.tag.outputs.version }}."
+      - name: List the version in extensions/
+        env:
+          ID: ${{ steps.tag.outputs.id }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          base="https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME"
+          git checkout -B "$BRANCH" "origin/$BRANCH"
+          python tools/add_version.py "dist/$ID-$VERSION.tzx" \
+            --artifact-url "$base/$ID-$VERSION.tzx" \
+            --signature-url "$base/$ID-$VERSION.tzx.minisig" \
+            --commit "$GITHUB_SHA"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add extensions
+          git commit -m "List $ID $VERSION"
+          git push origin "HEAD:$BRANCH"
+      # GitHub Pages accepts a deployment from the default branch only, so publish.yml starts there and not on the tag.
+      - name: Publish the catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run publish.yml --ref "$BRANCH"

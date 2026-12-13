@@ -1,0 +1,8 @@
+# Versions that servers must stop running. Each entry names one package by its SHA-256. Keep `revoked: []` when there is nothing to revoke.
+# Example entry:
+#   - id: io.github.your-account.hello
+#     version: "0.1.0"
+#     sha256: 0000000000000000000000000000000000000000000000000000000000000000
+#     reason: Sends data to a host it does not declare.
+#     at: "2026-12-05"
+revoked: []

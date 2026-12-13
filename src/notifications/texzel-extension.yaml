@@ -1,0 +1,55 @@
+# texzel-extension.yaml
+schema: 1
+id: notifications
+name: Notifications
+version: 1.0.1
+summary: Sends a notice to your own ntfy topic or Apprise server.
+kind: code
+texzel: ">=0.1"
+author: {name: Texzel, url: "https://texzel.com"}
+licence: Apache-2.0
+source: https://github.com/Texzel/texzel-extensions
+entry: texzel_notifications:ext
+actions:
+  - id: send
+    label: Send a notice
+    summary: Sends a title and a message to your ntfy topic or your Apprise server. Each notice also goes to Activity. With hold true, nothing is sent and only the notice is made.
+    effect: outward
+    inputs:
+      type: object
+      required: [message]
+      properties:
+        title: {type: string, maxLength: 500}
+        message: {type: string, maxLength: 20000}
+        hold: {type: boolean}
+    output:
+      type: object
+      required: [sent, via]
+      properties:
+        sent: {type: boolean}
+        via:
+          type: array
+          items: {type: string}
+    sample: {sent: true, via: [ntfy]}
+settings:
+  ntfy_url:
+    type: string
+    title: ntfy address
+    help: For example https://ntfy.example.com
+    format: url
+  ntfy_topic:
+    type: string
+    title: ntfy topic
+  apprise_url:
+    type: string
+    title: Apprise address
+    help: The address of your Apprise API server.
+    format: url
+  default_title:
+    type: string
+    title: Default title
+    default: Texzel
+permissions:
+  data: []
+  notices: true
+  network: ["{settings.ntfy_url}", "{settings.apprise_url}"]

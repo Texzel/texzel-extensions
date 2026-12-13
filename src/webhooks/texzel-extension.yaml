@@ -1,0 +1,50 @@
+# texzel-extension.yaml
+schema: 1
+id: webhooks
+name: Webhooks
+version: 1.1.1
+summary: Sends events to an address you choose, signed the Standard Webhooks way.
+kind: code
+texzel: ">=0.1"
+author: {name: Texzel, url: "https://texzel.com"}
+licence: Apache-2.0
+source: https://github.com/Texzel/texzel-extensions
+entry: texzel_webhooks:ext
+events:
+  recording.processed: 1
+  task.confirmed: 1
+  task.completed: 1
+actions:
+  - id: send
+    label: Send a signed webhook
+    summary: Sends an event to your address, signed with your secret.
+    effect: outward
+    inputs:
+      type: object
+      required: [event]
+      properties:
+        event:
+          type: object
+          required: [id, type, entity, occurred_at, actor]
+    output:
+      type: object
+      required: [status]
+      properties:
+        status: {type: integer}
+    sample: {status: 200}
+settings:
+  url:
+    type: string
+    title: Address
+    help: The https address that gets each event.
+    format: url
+    required: true
+  secret:
+    type: string
+    title: Signing secret
+    help: The whsec_ text that your receiver uses to check each message.
+    secret: true
+    required: true
+permissions:
+  data: [tasks:read, recordings:read]
+  network: ["{settings.url}"]

@@ -1,0 +1,51 @@
+# texzel-extension.yaml
+schema: 1
+id: caldav
+name: CalDAV
+version: 1.0.1
+summary: Syncs your tasks with a CalDAV task list, reads your calendar events, and adds the entries that memos ask for.
+kind: code
+texzel: ">=0.1"
+author: {name: Texzel, url: "https://texzel.com"}
+licence: Apache-2.0
+source: https://github.com/Texzel/texzel-extensions
+entry: texzel_caldav:ext
+connector:
+  does: Tasks both ways, and events
+  sync: [tasks]
+  calendar: true
+settings:
+  url:
+    type: string
+    title: Server address
+    help: The address of your CalDAV server or of one calendar. Use https://. Plain http:// works only on this computer, or on your home network with a reason below.
+    format: url
+    pattern: "^https?://[^ ]+"
+    required: true
+  plain_http_lan:
+    type: string
+    title: Why plain http is safe here
+    help: Only for a server on your home network that has no https. Say why, for example "Radicale on my NAS". It never opens a server on the internet.
+  tasks_calendar:
+    type: string
+    title: Task list
+    help: The calendar that holds your tasks (it takes VTODO). Texzel picks one when you choose none.
+    options: true
+  events_calendar:
+    type: string
+    title: Calendar for events
+    help: The calendar whose events Texzel may read (it takes VEVENT). Texzel picks one when you choose none.
+    options: true
+  timezone:
+    type: string
+    title: Time zone
+    help: Your time zone, for example Asia/Colombo. Events with no zone, and whole day events, use it.
+    default: UTC
+auth:
+  type: basic
+  label: App password
+  help: Make an app password in your calendar server's settings and type it here with your user name. Do not use your main password.
+  inject: {host: "{settings.url}", header: Authorization, format: "Basic {basic}"}
+permissions:
+  data: [tasks:read, tasks:write, calendar:read, calendar:write]
+  network: ["{settings.url}"]

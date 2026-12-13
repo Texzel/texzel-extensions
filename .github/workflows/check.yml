@@ -1,0 +1,35 @@
+# Runs on every pull request: the tool tests, the tests of each extension under src/, and a full check of repo.yaml, extensions/ and revoked.yaml.
+# It needs no secret, so it also runs for pull requests from forks.
+name: check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Tests (tools and extensions)
+        run: tools/ci.sh
+      - name: Check repo.yaml, extensions/ and revoked.yaml
+        run: |
+          if grep -q PASTE_YOUR_PUBLIC_KEY_HERE repo.yaml; then
+            echo "repo.yaml still has the placeholder key. Skipping the repo check. Put your public key in repo.yaml."
+            exit 0
+          fi
+          tools/fetch_previous.sh "$SITE_URL" previous
+          args=(--validate-only)
+          if [ -f previous/repo.json ]; then args+=(--previous previous/repo.json); fi
+          python tools/build_repo.py "${args[@]}"

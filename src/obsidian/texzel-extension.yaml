@@ -1,0 +1,47 @@
+# texzel-extension.yaml
+schema: 1
+id: obsidian
+name: Obsidian
+version: 1.0.1
+summary: Makes the text of your Obsidian note for a recording, and keeps your own words in it byte for byte.
+kind: code
+texzel: ">=0.1"
+author: {name: Texzel, url: "https://texzel.com"}
+licence: Apache-2.0
+source: https://github.com/Texzel/texzel-extensions
+entry: texzel_obsidian:ext
+actions:
+  - id: render_note
+    label: Render an Obsidian note
+    summary: Puts the Texzel block and the Texzel keys into a note and leaves every other byte as it was.
+    effect: internal
+    inputs:
+      type: object
+      required: [frontmatter, block]
+      properties:
+        existing: {type: string, maxLength: 5000000}
+        frontmatter: {type: object, additionalProperties: {type: string}}
+        block: {type: string, maxLength: 5000000}
+    output:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string}
+    sample: {text: "---\ntexzel_id: r1\n---\n\n<!-- texzel:start -->\n<!-- texzel:end -->\n"}
+  - id: read_task_states
+    label: Read task states from a note
+    summary: Reads which task lines in the Texzel block are ticked.
+    effect: internal
+    inputs:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string, maxLength: 5000000}
+    output:
+      type: object
+      required: [states]
+      properties:
+        states: {type: object, additionalProperties: {type: boolean}}
+    sample: {states: {"7": true}}
+permissions:
+  data: []

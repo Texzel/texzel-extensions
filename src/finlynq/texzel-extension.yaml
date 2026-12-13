@@ -1,0 +1,138 @@
+# texzel-extension.yaml
+schema: 1
+id: finlynq
+name: Finlynq
+version: 0.1.0
+summary: Saves expenses and income to your own Finlynq server, and looks up your balances, transactions and budget.
+kind: code
+texzel: ">=0.1"
+author: {name: Texzel, url: "https://texzel.com"}
+licence: Apache-2.0
+source: https://github.com/Texzel/texzel-extensions
+entry: texzel_finlynq:ext
+settings:
+  url:
+    type: string
+    title: Server address
+    help: The address of your Finlynq server, for example https://money.example.com. It must use https on the normal port.
+    format: url
+    pattern: "^https://[^ ]+"
+    required: true
+  account:
+    type: string
+    title: Account for new entries
+    help: Where an expense or income goes when the entry names no account. With no choice here, an entry must name its account.
+    options: true
+auth:
+  type: api_key
+  label: API key
+  help: In Finlynq, open Settings and make an API key. It starts with pf_. This key can read and change everything in your Finlynq account.
+  inject: {host: "{settings.url}", header: Authorization, format: "Bearer {secret}"}
+permissions:
+  data: []
+  network: ["{settings.url}"]
+actions:
+  - id: record_transaction
+    label: Save an expense or income in Finlynq
+    summary: Adds one expense or one income to an account in Finlynq. It is a note in your books. No money moves.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [kind, amount, payee]
+      properties:
+        kind: {type: string, enum: [expense, income], description: Money out or money in}
+        amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000, description: Always more than zero. The kind says if it is money out or in}
+        payee: {type: string, minLength: 1, maxLength: 200, description: The shop or person}
+        date: {type: string, format: date, description: "The day, as YYYY-MM-DD. Today on the Finlynq server when left out"}
+        currency: {type: string, pattern: "^[A-Z]{3}$", description: "A code such as USD, only when it is not the currency of the account"}
+        account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq. The account from the settings when left out}
+        category: {type: string, minLength: 1, maxLength: 200, description: The name of a category in Finlynq. Finlynq picks one from the payee when left out}
+        note: {type: string, maxLength: 1000}
+    output:
+      type: object
+      required: [id, saved, message]
+      properties:
+        id: {type: string}
+        saved: {type: boolean, description: False when this same entry was already in Finlynq}
+        account: {type: string}
+        message: {type: string}
+    sample: {id: "101", saved: true, account: Cash, message: "Saved an expense of 12.5 at Corner Cafe to Cash."}
+  - id: find_transactions
+    label: Find transactions in Finlynq
+    summary: Looks up transactions in Finlynq by payee, category or date. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      properties:
+        payee: {type: string, minLength: 1, maxLength: 200, description: A part of the name of the shop or person}
+        category: {type: string, minLength: 1, maxLength: 200, description: The exact name of a category in Finlynq}
+        from: {type: string, format: date, description: "The first day, as YYYY-MM-DD"}
+        to: {type: string, format: date, description: "The last day, as YYYY-MM-DD"}
+        limit: {type: integer, minimum: 1, maximum: 50, description: How many to show. 20 when left out}
+    output:
+      type: object
+      required: [transactions]
+      properties:
+        transactions:
+          type: array
+          items:
+            type: object
+            required: [id, date, payee, amount, currency]
+            properties:
+              id: {type: string}
+              date: {type: string}
+              payee: {type: string}
+              amount: {type: number, description: Below zero for money out}
+              currency: {type: string}
+              account: {type: string}
+              category: {type: string}
+              note: {type: string}
+    sample: {transactions: [{id: "101", date: "2026-12-01", payee: Corner Cafe, amount: -12.5, currency: USD, account: Cash, category: Eating out, note: ""}]}
+  - id: balances
+    label: Look up balances in Finlynq
+    summary: Gives the balance of each account in Finlynq. It changes nothing.
+    effect: internal
+    inputs: {type: object, additionalProperties: false, properties: {}}
+    output:
+      type: object
+      required: [accounts]
+      properties:
+        accounts:
+          type: array
+          items:
+            type: object
+            required: [name, balance, currency]
+            properties:
+              name: {type: string}
+              balance: {type: number}
+              currency: {type: string}
+    sample: {accounts: [{name: Cash, balance: 250, currency: USD}]}
+  - id: month_budget
+    label: Look up a month's budget in Finlynq
+    summary: Gives what was planned, what was spent and what is left for each budget line of one month. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [month]
+      properties:
+        month: {type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$", description: "The month, as YYYY-MM"}
+    output:
+      type: object
+      required: [month, currency, lines]
+      properties:
+        month: {type: string}
+        currency: {type: string}
+        lines:
+          type: array
+          items:
+            type: object
+            required: [name, budgeted, spent, left]
+            properties:
+              name: {type: string}
+              budgeted: {type: number}
+              spent: {type: number}
+              left: {type: number}
+    sample: {month: "2026-12", currency: USD, lines: [{name: Eating out, budgeted: 200, spent: 80, left: 120}]}

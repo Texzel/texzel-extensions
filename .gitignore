@@ -1,0 +1,29 @@
+# Keys. Never commit a secret key. The public key goes in repo.yaml, not in a file here.
+*.key
+minisign.key
+*.secret
+*.pem
+secret*
+.texzel-keys/
+.config/texzel-ext/
+keys/
+
+# Build output
+site/
+dist/
+*.tzx
+*.minisig
+
+# Python and tools
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Local files
+.env
+.env.*
+.DS_Store

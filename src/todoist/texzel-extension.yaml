@@ -1,0 +1,29 @@
+# texzel-extension.yaml
+schema: 1
+id: todoist
+name: Todoist
+version: 1.0.1
+summary: Sends your confirmed tasks to a Todoist project, and marks them done when you finish them in Todoist.
+kind: code
+texzel: ">=0.1"
+author: {name: Texzel, url: "https://texzel.com"}
+licence: Apache-2.0
+source: https://github.com/Texzel/texzel-extensions
+entry: texzel_todoist:ext
+connector:
+  does: Tasks both ways
+  sync: [tasks]
+settings:
+  project:
+    type: string
+    title: Project
+    help: The project that gets your tasks. The Inbox when you choose none.
+    options: true
+auth:
+  type: api_key
+  label: API token
+  help: In Todoist, open Settings, then Integrations, then Developer, and copy the API token.
+  inject: {host: api.todoist.com, header: Authorization, format: "Bearer {secret}"}
+permissions:
+  data: [tasks:read, tasks:write]
+  network: [api.todoist.com]

@@ -1,0 +1,70 @@
+# Rebuilds repo.json from the files in the repo, signs it with the repo key and publishes it on GitHub Pages.
+# Runs when repo.yaml, revoked.yaml or extensions/ change on main, once a week (so repo.json never expires), by hand, and at the end of a release.
+name: publish
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+  push:
+    branches: [main]
+    paths: [repo.yaml, revoked.yaml, "extensions/**"]
+
+# One publish at a time, so two runs cannot build the same version number.
+concurrency:
+  group: texzel-repo-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      # Set the repository variable SITE_URL when you use a custom domain.
+      SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      # A fresh copy of the template has no key yet. Then there is nothing to sign, so the job ends here without an error.
+      - id: ready
+        run: |
+          if grep -q PASTE_YOUR_PUBLIC_KEY_HERE repo.yaml; then
+            echo "repo.yaml still has the placeholder key. Nothing is published. Put your public key in repo.yaml."
+          else
+            echo "key=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.ready.outputs.key
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+        if: steps.ready.outputs.key
+      - name: Fetch the repo.json that is published now
+        if: steps.ready.outputs.key
+        run: tools/fetch_previous.sh "$SITE_URL" previous
+      - name: Build and sign
+        if: steps.ready.outputs.key
+        env:
+          TEXZEL_REPO_SECRET_KEY: ${{ secrets.TEXZEL_REPO_SECRET_KEY }}
+          TEXZEL_REPO_KEY_PASSWORD: ${{ secrets.TEXZEL_REPO_KEY_PASSWORD }}
+        run: |
+          args=(--out site --url "$SITE_URL")
+          if [ -f previous/repo.json ]; then args+=(--previous previous/repo.json); fi
+          # Set the repository variable ACCEPT_REPO_KEY_CHANGE to true for the one publish that rotates the repo key.
+          if [ "${{ vars.ACCEPT_REPO_KEY_CHANGE }}" = "true" ]; then args+=(--accept-repo-key-change); fi
+          python tools/build_repo.py "${args[@]}"
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.ready.outputs.key
+        with:
+          path: site
+      - id: deploy
+        if: steps.ready.outputs.key
+        uses: actions/deploy-pages@v4
