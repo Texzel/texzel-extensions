@@ -6,15 +6,15 @@ Texzel is a self-hosted server that turns recordings into transcripts, tasks and
 
 ## Extensions
 
-| Extension | What it does |
-|---|---|
-| [CalDAV](src/caldav) | Syncs tasks and reads events from Nextcloud, Radicale, Fastmail and others |
-| [Finlynq](src/finlynq) | Keeps the books on your own Finlynq server: entries, budgets, goals, subscriptions, loans and investments |
-| [Microsoft](src/microsoft) | Syncs tasks with Microsoft To Do and reads the Outlook calendar |
-| [Notifications](src/notifications) | Sends notices to ntfy or Apprise |
-| [Obsidian](src/obsidian) | Writes Texzel notes without touching your own text |
-| [Todoist](src/todoist) | Syncs confirmed tasks with a Todoist project |
-| [Webhooks](src/webhooks) | Posts signed events to an address of yours |
+| Extension | What it does | Included in Texzel |
+|---|---|---|
+| [CalDAV](src/caldav) | Keeps your Texzel tasks and a task list on Nextcloud, Radicale, Fastmail or another CalDAV server in step, in both directions. Reads your calendar so that Texzel knows which meeting a recording belongs to, and adds a calendar entry when a memo asks for one. | Yes |
+| [Finlynq](src/finlynq) | Runs your personal finances on your own Finlynq server from chat and workflows. Records and corrects expenses, income, transfers and investments, manages budgets, goals, subscriptions and loans, and answers questions about balances, spending and net worth. | No |
+| [Microsoft](src/microsoft) | Keeps your Texzel tasks and a Microsoft To Do list in step, in both directions. Reads the title, time and people of your Outlook events so that Texzel knows which meeting a recording belongs to. | Yes |
+| [Notifications](src/notifications) | Sends a notice from a workflow to your phone through ntfy, or to many other services through your own Apprise server. Each notice also shows in Activity. | Yes |
+| [Obsidian](src/obsidian) | Builds the Obsidian note of each recording and reads which of its tasks you ticked. Texzel changes only its own block and properties in the note. Everything that you write around them stays as it is. | Yes |
+| [Todoist](src/todoist) | Sends the tasks that you confirm in Texzel to a Todoist project, with the title, notes and due date. Later changes follow, and a task that you finish in Todoist is marked done in Texzel. | Yes |
+| [Webhooks](src/webhooks) | Posts an event to your own address as JSON when a recording is ready or a task is confirmed or done. Each request is signed with the Standard Webhooks format, so your receiver can check that it came from your server. | Yes |
 
 Each folder has its own README with the setup, the settings, the permissions and the limits.
 
