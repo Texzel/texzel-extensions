@@ -1,0 +1,146 @@
+# texzel-extension.yaml
+schema: 1
+id: mattermost
+name: Mattermost
+version: 0.1.0
+summary: Posts messages to your own Mattermost server, finds messages, lists channels, and tells a channel about finished recordings.
+kind: code
+texzel: ">=0.1"
+author: {name: Texzel, url: "https://texzel.com"}
+licence: Apache-2.0
+source: https://github.com/Texzel/texzel-extensions
+entry: texzel_mattermost:ext
+events:
+  recording.processed: {v: 1, where: {state: done}}
+settings:
+  url:
+    type: string
+    title: Server address
+    help: The address of your Mattermost server, for example https://chat.example.com. It must use https on the normal port. A path such as https://example.com/chat works too.
+    format: url
+    pattern: "^https://[^ ]+"
+    required: true
+  team:
+    type: string
+    title: Team
+    help: The team that holds your channels. Channel names and searches work inside this team.
+    options: true
+    required: true
+  channel:
+    type: string
+    title: Default channel
+    help: Where a message goes when the action names no channel. With no choice here, each message must name a channel.
+    options: true
+  notify_channel:
+    type: string
+    title: Tell this channel about finished recordings
+    help: When a recording is processed, Texzel posts its title and summary here. Leave it empty to post nothing.
+    options: true
+  owner:
+    type: string
+    title: Your user name
+    help: Only for a bot token. "Send a message to me" then writes to this person. With a personal token, leave it empty and it writes to the account that signed in.
+    pattern: "^[A-Za-z0-9._-]{1,64}$"
+auth:
+  type: api_key
+  label: Access token
+  help: A personal access token (Profile, Security, Personal Access Tokens) or the token of a bot account (Integrations, Bot Accounts). Messages show the name of the account that owns the token.
+  inject: {host: "{settings.url}", header: Authorization, format: "Bearer {secret}"}
+permissions:
+  data: [recordings:read]
+  network: ["{settings.url}"]
+actions:
+  - id: send_message
+    label: Send a message in Mattermost
+    summary: Posts a message in a channel, or as a reply in a thread. Everyone in the channel can read it.
+    effect: outward
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 16383, description: "The message. Markdown works. The words @all, @channel and @here are made harmless, so they do not alert the whole channel"}
+        channel: {type: string, minLength: 1, maxLength: 64, description: "The name of the channel (as in its address, for example town-square) or its id. The default channel from the settings when left out"}
+        thread: {type: string, pattern: "^[a-z0-9]{26}$", description: The id of a post. The message then answers in the thread of that post}
+    output:
+      type: object
+      required: [id, channel_id, saved, message]
+      properties:
+        id: {type: string}
+        channel_id: {type: string}
+        saved: {type: boolean, description: False when this same message was already in the channel}
+        message: {type: string}
+    sample: {id: abcdefghij1234567890123456, channel_id: abcdefghij1234567890123457, saved: true, message: Posted the message in the channel.}
+  - id: send_to_me
+    label: Send a message to myself in Mattermost
+    summary: Sends a direct message to your own account. Only you can read it.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 16383, description: The message. Markdown works}
+    output:
+      type: object
+      required: [id, channel_id, saved, message]
+      properties:
+        id: {type: string}
+        channel_id: {type: string}
+        saved: {type: boolean, description: False when this same message was already there}
+        message: {type: string}
+    sample: {id: abcdefghij1234567890123456, channel_id: abcdefghij1234567890123458, saved: true, message: Sent the message to you.}
+  - id: find_messages
+    label: Find messages in Mattermost
+    summary: Looks for words in the messages that your account can read. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [words]
+      properties:
+        words: {type: string, minLength: 1, maxLength: 200, description: "Words that the message must hold. Search operators are not used"}
+        channel: {type: string, minLength: 1, maxLength: 64, description: The name of one channel, or its id. All channels of the team when left out}
+        limit: {type: integer, minimum: 1, maximum: 50, description: How many to show. 20 when left out}
+    output:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            type: object
+            required: [id, channel_id, user, time, text]
+            properties:
+              id: {type: string}
+              channel_id: {type: string}
+              user: {type: string}
+              time: {type: string}
+              text: {type: string}
+              thread: {type: string, description: The id of the post that starts the thread, when this is a reply}
+    sample: {messages: [{id: abcdefghij1234567890123456, channel_id: abcdefghij1234567890123457, user: priya, time: "2026-12-01T09:30:00+00:00", text: The budget report is ready}]}
+  - id: list_channels
+    label: List Mattermost channels
+    summary: Lists the public and private channels that your account is in, in the team of the settings. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      properties:
+        limit: {type: integer, minimum: 1, maximum: 200, description: How many to show. 100 when left out}
+    output:
+      type: object
+      required: [channels]
+      properties:
+        channels:
+          type: array
+          items:
+            type: object
+            required: [id, name, title, type]
+            properties:
+              id: {type: string}
+              name: {type: string, description: The name in the address of the channel}
+              title: {type: string}
+              type: {type: string, enum: [public, private]}
+              purpose: {type: string}
+    sample: {channels: [{id: abcdefghij1234567890123457, name: town-square, title: Town Square, type: public, purpose: ""}]}

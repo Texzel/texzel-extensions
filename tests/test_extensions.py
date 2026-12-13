@@ -6,7 +6,8 @@ import pytest
 from texzel_ext import cli, index, manifest, package, signing
 
 SRC = Path(__file__).resolve().parent.parent / "src"
-LEVELS = {"caldav": "moderate", "finlynq": "moderate", "microsoft": "moderate", "notifications": "moderate", "obsidian": "safe", "todoist": "safe", "webhooks": "moderate"}
+LEVELS = {"caldav": "moderate", "finlynq": "moderate", "gitea": "moderate", "mattermost": "moderate", "microsoft": "moderate", "n8n": "moderate",
+          "nocodb": "moderate", "notifications": "moderate", "obsidian": "safe", "todoist": "safe", "vikunja": "moderate", "webhooks": "moderate", "wordpress": "moderate"}
 
 
 def test_each_extension_is_listed_here():

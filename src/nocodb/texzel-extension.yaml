@@ -1,0 +1,187 @@
+# texzel-extension.yaml
+schema: 1
+id: nocodb
+name: NocoDB
+version: 0.1.0
+summary: Adds, finds and updates rows in your own NocoDB server, and shows what each table holds.
+kind: code
+texzel: ">=0.1"
+author: {name: Texzel, url: "https://texzel.com"}
+licence: Apache-2.0
+source: https://github.com/Texzel/texzel-extensions
+entry: texzel_nocodb:ext
+settings:
+  url:
+    type: string
+    title: Server address
+    help: The address of your NocoDB server, for example https://data.example.com. A path after the host is fine. It must use https on the normal port.
+    format: url
+    pattern: "^https://[^ ]+"
+    required: true
+  base:
+    type: string
+    title: Base
+    help: The NocoDB base that these actions work in. Sign in first, then pick one.
+    options: true
+  table:
+    type: string
+    title: Default table
+    help: The table to use when an action names none. Pick the base first.
+    options: true
+auth:
+  type: api_key
+  label: API token
+  help: In NocoDB, open Account settings, then Tokens, and add a token. This token can do what your NocoDB account can do.
+  inject: {host: "{settings.url}", header: xc-token, format: "{secret}"}
+permissions:
+  data: []
+  network: ["{settings.url}"]
+actions:
+  - id: add_row
+    label: Add a row in NocoDB
+    summary: Adds one row to a NocoDB table. A column name that the table does not have is refused, not dropped.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [fields]
+      properties:
+        table: {type: string, minLength: 1, maxLength: 200, description: The name or id of the table. The default table from the settings when left out}
+        fields:
+          type: object
+          minProperties: 1
+          maxProperties: 60
+          additionalProperties: true
+          description: The values, as column name to value. Use describe_table to see the column names and types
+        marker_column: {type: string, minLength: 1, maxLength: 200, description: "The name of a SingleLineText column. Texzel writes a marker there, so a repeat of the same step finds the row and adds no second one"}
+    output:
+      type: object
+      required: [id, saved, table, message]
+      properties:
+        id: {type: string}
+        saved: {type: boolean, description: False when this same step already added the row}
+        table: {type: string}
+        message: {type: string}
+        warnings: {type: array, items: {type: string}}
+    sample: {id: "12", saved: true, table: Leads, message: "Added a row to Leads (id 12)."}
+  - id: find_rows
+    label: Find rows in NocoDB
+    summary: Looks up rows in a NocoDB table by text or by column filters. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      properties:
+        table: {type: string, minLength: 1, maxLength: 200, description: The name or id of the table. The default table from the settings when left out}
+        text: {type: string, minLength: 1, maxLength: 200, description: Rows where any text column holds this text}
+        filters:
+          type: array
+          maxItems: 10
+          description: All of these must hold
+          items:
+            type: object
+            additionalProperties: false
+            required: [column, op]
+            properties:
+              column: {type: string, minLength: 1, maxLength: 200}
+              op: {type: string, enum: [eq, neq, like, nlike, gt, ge, lt, le, blank, notblank, checked, notchecked], description: "like means contains. blank and checked take no value. On a date column, eq and the others compare whole days"}
+              value: {type: string, maxLength: 500}
+        sort:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [column]
+            properties:
+              column: {type: string, minLength: 1, maxLength: 200}
+              direction: {type: string, enum: [asc, desc], description: asc when left out}
+        limit: {type: integer, minimum: 1, maximum: 200, description: How many rows to give. 20 when left out}
+    output:
+      type: object
+      required: [table, rows, more]
+      properties:
+        table: {type: string}
+        rows:
+          type: array
+          items:
+            type: object
+            required: [id, fields]
+            properties:
+              id: {type: string}
+              fields: {type: object, additionalProperties: true}
+        more: {type: boolean, description: True when the table holds more rows that match}
+    sample: {table: Leads, rows: [{id: "12", fields: {Name: Alice, Status: New}}], more: false}
+  - id: update_row
+    label: Update a row in NocoDB
+    summary: Changes the columns that you name in one row. Every other column stays as it is.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [id, fields]
+      properties:
+        table: {type: string, minLength: 1, maxLength: 200, description: The name or id of the table. The default table from the settings when left out}
+        id: {type: string, minLength: 1, maxLength: 200, description: The id of the row. find_rows and add_row give it}
+        fields:
+          type: object
+          minProperties: 1
+          maxProperties: 60
+          additionalProperties: true
+          description: Only the columns to change, as column name to value
+    output:
+      type: object
+      required: [id, table, message]
+      properties:
+        id: {type: string}
+        table: {type: string}
+        message: {type: string}
+        fields: {type: object, additionalProperties: true, description: The row after the change}
+        warnings: {type: array, items: {type: string}}
+    sample: {id: "12", table: Leads, message: "Updated row 12 in Leads: Status.", fields: {Name: Alice, Status: Won}}
+  - id: list_tables
+    label: List the tables in NocoDB
+    summary: Gives the name and id of each table in the chosen base. It changes nothing.
+    effect: internal
+    inputs: {type: object, additionalProperties: false, properties: {}}
+    output:
+      type: object
+      required: [tables]
+      properties:
+        tables:
+          type: array
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id: {type: string}
+              title: {type: string}
+              description: {type: string}
+    sample: {tables: [{id: m1abc, title: Leads, description: ""}]}
+  - id: describe_table
+    label: Describe a table in NocoDB
+    summary: Gives each column of a table with its type, whether it can be written, and its choices. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      properties:
+        table: {type: string, minLength: 1, maxLength: 200, description: The name or id of the table. The default table from the settings when left out}
+    output:
+      type: object
+      required: [id, title, columns]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        main_column: {type: string, description: The column that names a row}
+        columns:
+          type: array
+          items:
+            type: object
+            required: [name, type, writable]
+            properties:
+              name: {type: string}
+              type: {type: string}
+              writable: {type: boolean, description: False for a column that NocoDB calculates or numbers}
+              choices: {type: array, items: {type: string}}
+    sample: {id: m1abc, title: Leads, main_column: Name, columns: [{name: Name, type: SingleLineText, writable: true}, {name: Status, type: SingleSelect, writable: true, choices: [New, Won]}]}

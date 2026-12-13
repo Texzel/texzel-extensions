@@ -1,0 +1,156 @@
+# texzel-extension.yaml
+schema: 1
+id: gitea
+name: Gitea
+version: 0.1.0
+summary: Creates, finds, comments on and closes issues on your own Gitea server, and lists your repositories.
+kind: code
+texzel: ">=0.1"
+author: {name: Texzel, url: "https://texzel.com"}
+licence: Apache-2.0
+source: https://github.com/Texzel/texzel-extensions
+entry: texzel_gitea:ext
+settings:
+  url:
+    type: string
+    title: Server address
+    help: The address of your Gitea server, for example https://git.example.com. It must use https. A path in front is fine, for example https://example.com/gitea.
+    format: url
+    pattern: "^https://[^ ]+"
+    required: true
+  repo:
+    type: string
+    title: Default repository
+    help: The repository that an action uses when it names none. With no choice here, each action must name its repository.
+    options: true
+auth:
+  type: api_key
+  label: Access token
+  help: In Gitea, open Settings, then Applications, and make an access token. Give it only the permissions that the README of this extension lists. The token is shown once.
+  inject: {host: "{settings.url}", header: Authorization, format: "token {secret}"}
+permissions:
+  data: []
+  network: ["{settings.url}"]
+actions:
+  - id: create_issue
+    label: Create an issue in Gitea
+    summary: Opens one issue in a Gitea repository. Everyone who can see the repository can read it, and Gitea may tell the people who watch it.
+    effect: outward
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        repo: {type: string, pattern: "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$", description: "The repository, as owner/name. The default repository from the settings when left out"}
+        title: {type: string, pattern: "\\S", maxLength: 255, description: The title of the issue}
+        body: {type: string, maxLength: 60000, description: The text of the issue. Gitea reads it as Markdown}
+        labels: {type: array, maxItems: 20, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 100}, description: The names of labels that already exist in that repository}
+        due: {type: string, format: date, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description: "The day the issue is due, as YYYY-MM-DD"}
+    output:
+      type: object
+      required: [number, created, message]
+      properties:
+        number: {type: integer}
+        created: {type: boolean, description: False when this same issue was already in Gitea}
+        repo: {type: string}
+        url: {type: string, description: The address of the issue in Gitea}
+        message: {type: string}
+    sample: {number: 12, created: true, repo: alice/website, url: "https://git.example.com/alice/website/issues/12", message: "Opened issue 12 in alice/website."}
+  - id: find_issues
+    label: Find issues in Gitea
+    summary: Looks up issues in Gitea by words, repository or state. It changes nothing. Pull requests are left out.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      properties:
+        text: {type: string, minLength: 1, maxLength: 200, description: Words to look for in the title and the text}
+        repo: {type: string, pattern: "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$", description: "The repository, as owner/name. All repositories that the token can see when left out"}
+        state: {type: string, enum: [open, closed, all], description: Open issues when left out}
+        limit: {type: integer, minimum: 1, maximum: 50, description: How many to show. 20 when left out}
+    output:
+      type: object
+      required: [issues]
+      properties:
+        issues:
+          type: array
+          items:
+            type: object
+            required: [number, title, state, repo]
+            properties:
+              number: {type: integer}
+              title: {type: string}
+              state: {type: string}
+              repo: {type: string}
+              url: {type: string}
+              labels: {type: array, items: {type: string}}
+              due: {type: string}
+              comments: {type: integer}
+    sample: {issues: [{number: 12, title: Fix the footer, state: open, repo: alice/website, url: "https://git.example.com/alice/website/issues/12", labels: [bug], due: "2026-12-01", comments: 2}]}
+  - id: comment_issue
+    label: Comment on an issue in Gitea
+    summary: Adds a comment to one issue in Gitea. Everyone who can see the issue can read it, and Gitea may tell them.
+    effect: outward
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [number, comment]
+      properties:
+        repo: {type: string, pattern: "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$", description: "The repository, as owner/name. The default repository from the settings when left out"}
+        number: {type: integer, minimum: 1, maximum: 1000000000, description: The number of the issue}
+        comment: {type: string, pattern: "\\S", maxLength: 60000, description: The text of the comment. Gitea reads it as Markdown}
+    output:
+      type: object
+      required: [created, message]
+      properties:
+        id: {type: integer}
+        created: {type: boolean, description: False when this same comment was already on the issue}
+        url: {type: string}
+        message: {type: string}
+    sample: {id: 301, created: true, url: "https://git.example.com/alice/website/issues/12#issuecomment-301", message: Added the comment to issue 12.}
+  - id: close_issue
+    label: Close an issue in Gitea
+    summary: Closes one issue in Gitea. Everyone who can see the issue can see that it is closed. A pull request is refused.
+    effect: outward
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [number]
+      properties:
+        repo: {type: string, pattern: "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$", description: "The repository, as owner/name. The default repository from the settings when left out"}
+        number: {type: integer, minimum: 1, maximum: 1000000000, description: The number of the issue}
+    output:
+      type: object
+      required: [number, closed, message]
+      properties:
+        number: {type: integer}
+        closed: {type: boolean, description: False when the issue was already closed}
+        url: {type: string}
+        message: {type: string}
+    sample: {number: 12, closed: true, url: "https://git.example.com/alice/website/issues/12", message: Closed issue 12.}
+  - id: list_repos
+    label: List repositories in Gitea
+    summary: Lists the repositories that you own or work on in Gitea. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      properties:
+        limit: {type: integer, minimum: 1, maximum: 200, description: How many to show. 50 when left out}
+    output:
+      type: object
+      required: [repos]
+      properties:
+        repos:
+          type: array
+          items:
+            type: object
+            required: [name, private]
+            properties:
+              name: {type: string, description: "As owner/name"}
+              private: {type: boolean}
+              description: {type: string}
+              issues: {type: boolean, description: False when this repository has issues switched off}
+              archived: {type: boolean, description: True when no new issue can be opened}
+              url: {type: string}
+    sample: {repos: [{name: alice/website, private: false, description: My site, issues: true, archived: false, url: "https://git.example.com/alice/website"}]}

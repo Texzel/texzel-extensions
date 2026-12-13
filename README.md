@@ -10,11 +10,17 @@ Texzel is a self-hosted server that turns recordings into transcripts, tasks and
 |---|---|---|
 | [CalDAV](src/caldav) | Keeps your Texzel tasks and a task list on Nextcloud, Radicale, Fastmail or another CalDAV server in step, in both directions. Reads your calendar so that Texzel knows which meeting a recording belongs to, and adds a calendar entry when a memo asks for one. | Yes |
 | [Finlynq](src/finlynq) | Runs your personal finances on your own Finlynq server from chat and workflows. Records and corrects expenses, income, transfers and investments, manages budgets, goals, subscriptions and loans, and answers questions about balances, spending and net worth. | No |
+| [Gitea](src/gitea) | Works with the issues on your own Gitea server. Opens, comments on and closes issues, finds them by words or repository, and lists your repositories. | No |
+| [Mattermost](src/mattermost) | Posts messages to a channel, a thread or yourself on your own Mattermost server, and searches messages. It can also post the title and summary of each finished recording in a channel. | No |
 | [Microsoft](src/microsoft) | Keeps your Texzel tasks and a Microsoft To Do list in step, in both directions. Reads the title, time and people of your Outlook events so that Texzel knows which meeting a recording belongs to. | Yes |
+| [n8n](src/n8n) | Starts workflows on your own n8n server and brings back their answer. Lists workflows, shows recent and failed runs, and turns a workflow on or off. | No |
+| [NocoDB](src/nocodb) | Adds, finds and updates rows in the tables of your own NocoDB server. It checks each column name first, so that no value gets lost. | No |
 | [Notifications](src/notifications) | Sends a notice from a workflow to your phone through ntfy, or to many other services through your own Apprise server. Each notice also shows in Activity. | Yes |
 | [Obsidian](src/obsidian) | Builds the Obsidian note of each recording and reads which of its tasks you ticked. Texzel changes only its own block and properties in the note. Everything that you write around them stays as it is. | Yes |
 | [Todoist](src/todoist) | Sends the tasks that you confirm in Texzel to a Todoist project, with the title, notes and due date. Later changes follow, and a task that you finish in Todoist is marked done in Texzel. | Yes |
+| [Vikunja](src/vikunja) | Keeps your Texzel tasks and a project on your own Vikunja server in step, and brings back what you finish there. Also adds, finds, completes and comments on tasks from chat and workflows. | No |
 | [Webhooks](src/webhooks) | Posts an event to your own address as JSON when a recording is ready or a task is confirmed or done. Each request is signed with the Standard Webhooks format, so your receiver can check that it came from your server. | Yes |
+| [WordPress](src/wordpress) | Writes posts on your own WordPress site as drafts, changes them, and publishes or schedules them when you approve. Also finds and reads your posts. | No |
 
 Each folder has its own README with the setup, the settings, the permissions and the limits.
 
@@ -63,4 +69,4 @@ Extensions here have a one-word id, which is kept for the project. To publish yo
 
 ## Licence
 
-[Apache-2.0](LICENSE). Finlynq, Todoist, Microsoft To Do, Outlook, Obsidian and the other names belong to their owners. This project is not affiliated with them.
+[Apache-2.0](LICENSE). The names of the services belong to their owners. This project is not affiliated with them.

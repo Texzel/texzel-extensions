@@ -1,0 +1,138 @@
+# texzel-extension.yaml
+schema: 1
+id: n8n
+name: n8n
+version: 0.1.0
+summary: Starts your n8n workflows through their webhooks, lists workflows and recent runs, and turns a workflow on or off.
+kind: code
+texzel: ">=0.1"
+author: {name: Texzel, url: "https://texzel.com"}
+licence: Apache-2.0
+source: https://github.com/Texzel/texzel-extensions
+entry: texzel_n8n:ext
+settings:
+  url:
+    type: string
+    title: Server address
+    help: The address of your n8n server, for example https://n8n.example.com. A path after the host is fine. It must use https on the normal port.
+    format: url
+    pattern: "^https://[^ ]+"
+    required: true
+  webhook_path:
+    type: string
+    title: Default webhook path
+    help: The path of the Webhook node to run when an action names none, for example orders/new. Letters, digits, dash, underscore and dot. No slash at the start.
+    pattern: "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*(/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*)*$"
+auth:
+  type: api_key
+  label: API key
+  help: In n8n, open Settings, then n8n API, and make an API key. The extension sends it with every call to your n8n address, also with webhook calls.
+  inject: {host: "{settings.url}", header: X-N8N-API-KEY, format: "{secret}"}
+permissions:
+  data: []
+  network: ["{settings.url}"]
+actions:
+  - id: run_workflow
+    label: Run an n8n workflow
+    summary: Calls the production webhook of a workflow with your data, and gives back the answer, cut to 4000 characters.
+    effect: outward
+    inputs:
+      type: object
+      additionalProperties: false
+      properties:
+        path: {type: string, minLength: 1, maxLength: 200, pattern: "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*(/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*)*$", description: "The path of the Webhook node, for example orders/new. The default webhook path from the settings when left out"}
+        data: {type: object, additionalProperties: true, description: The JSON object to send. The workflow finds it in the body of the webhook}
+        method: {type: string, enum: [POST, PUT, PATCH, DELETE], description: "The method that the Webhook node listens to. POST when left out"}
+    output:
+      type: object
+      required: [status, answer, cut]
+      properties:
+        status: {type: integer}
+        answer: {type: string, description: The answer of the workflow as text, cut to 4000 characters}
+        cut: {type: boolean, description: True when the answer was longer than 4000 characters}
+        data: {description: The answer as JSON, when the whole answer is JSON}
+    sample: {status: 200, answer: "{\"ok\":true}", cut: false, data: {ok: true}}
+  - id: list_workflows
+    label: List n8n workflows
+    summary: Gives the name, id and state of each workflow, and the webhook paths of its Webhook nodes. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      properties:
+        active: {type: boolean, description: True for only the workflows that are on. False for only those that are off. Both when left out}
+        limit: {type: integer, minimum: 1, maximum: 250, description: How many workflows to give. 50 when left out}
+    output:
+      type: object
+      required: [workflows, more]
+      properties:
+        workflows:
+          type: array
+          items:
+            type: object
+            required: [id, name, active, webhooks]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              active: {type: boolean}
+              webhooks:
+                type: array
+                items:
+                  type: object
+                  required: [path, methods, authentication]
+                  properties:
+                    path: {type: string}
+                    methods: {type: array, items: {type: string}}
+                    authentication: {type: string, description: "none, or the sign in that the Webhook node asks for. Only none can be called from here"}
+        more: {type: boolean, description: True when n8n has more workflows than were given}
+    sample: {workflows: [{id: "w1", name: New orders, active: true, webhooks: [{path: orders/new, methods: [POST], authentication: none}]}], more: false}
+  - id: recent_runs
+    label: List recent n8n runs
+    summary: Gives the status, workflow and time of recent runs. It can show only the failed ones. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      properties:
+        status: {type: string, enum: [error, crashed, success, running, waiting, canceled, new], description: "Only runs in this state. error is a failed run. crashed is a run that n8n lost"}
+        workflow_id: {type: string, pattern: "^[A-Za-z0-9_-]{1,64}$", description: Only runs of this workflow}
+        limit: {type: integer, minimum: 1, maximum: 100, description: How many runs to give. 20 when left out}
+    output:
+      type: object
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          items:
+            type: object
+            required: [id, status, workflow_id, workflow, started, stopped]
+            properties:
+              id: {type: string}
+              status: {type: string}
+              workflow_id: {type: string}
+              workflow: {type: string, description: The name of the workflow. Empty when n8n does not list it}
+              started: {type: string}
+              stopped: {type: string}
+              mode: {type: string}
+    sample: {runs: [{id: "812", status: error, workflow_id: "w1", workflow: New orders, started: "2026-12-01T09:00:00.000Z", stopped: "2026-12-01T09:00:02.000Z", mode: webhook}]}
+  - id: set_workflow_active
+    label: Turn an n8n workflow on or off
+    summary: Publishes a workflow so that its triggers and production webhooks work, or unpublishes it. A workflow that is already in that state is left alone.
+    effect: outward
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [workflow_id, active]
+      properties:
+        workflow_id: {type: string, pattern: "^[A-Za-z0-9_-]{1,64}$", description: The id of the workflow. list_workflows gives it}
+        active: {type: boolean, description: True to turn it on. False to turn it off}
+    output:
+      type: object
+      required: [id, name, active, changed, message]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        active: {type: boolean}
+        changed: {type: boolean, description: False when the workflow was already in that state}
+        message: {type: string}
+    sample: {id: "w1", name: New orders, active: true, changed: true, message: "New orders is on."}
