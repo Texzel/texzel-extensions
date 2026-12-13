@@ -9,6 +9,7 @@ It prints counts and states only, never a balance, a payee or the key.
 import datetime as dt
 import os
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,6 +17,22 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "finlynq" / "src"))
 import texzel_finlynq as fin  # noqa: E402
+
+rpc = fin.rpc
+
+
+def patient(*args):
+    """Finlynq limits the requests of one minute, and this check sends many. It waits and goes on, as Texzel does."""
+    for _ in range(5):
+        try:
+            return rpc(*args)
+        except fin.RateLimited as e:
+            print(f"(Finlynq asks for a pause of {e.after} seconds)", flush=True)
+            time.sleep(e.after + 1)
+    return rpc(*args)
+
+
+fin.rpc = patient
 
 
 def main() -> int:
