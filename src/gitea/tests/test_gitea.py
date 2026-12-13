@@ -24,7 +24,7 @@ class FakeGitea:
     def __init__(self, prefix: str = ""):
         self.calls, self.prefix = [], prefix  # the harness writes each request to `calls`
         self.answer: httpx.Response | None = None
-        self.scopes = {"read:issue", "write:issue", "read:repository"}  # a write scope implies the read scope
+        self.scopes = {"read:issue", "write:issue", "read:repository", "read:user"}  # a write scope implies the read scope
         self.signed, self.can_triage, self.index_lag = True, True, False
         self.page_size = 50
         self.labels = {"alice/website": [{"id": 5, "name": "bug"}, {"id": 6, "name": "Help wanted"}]}
@@ -62,10 +62,12 @@ class FakeGitea:
         route = request.url.path.removeprefix(self.prefix + "/api/v1")
         q, method = request.url.params, request.method
         body = json.loads(request.content) if request.content else {}
-        need = ("read:repository" if route.startswith("/user/repos") else "read:issue") if method == "GET" else "write:issue"
+        # Gitea 28.4.0 asks /user/repos for read:user and read:repository, both (checked against a real server)
+        needs = (["read:user", "read:repository"] if route.startswith("/user/repos") else ["read:issue"]) if method == "GET" else ["write:issue"]
         if not self.signed and route == "/user/repos":
             return self.reply({"message": "token is required"}, 401)
-        if need not in self.scopes and not (need == "read:issue" and "write:issue" in self.scopes):
+        need = next((n for n in needs if n not in self.scopes and not (n == "read:issue" and "write:issue" in self.scopes)), None)
+        if need:
             return self.reply({"message": f"token does not have at least one of required scope(s), required=[{need}], token scope={sorted(self.scopes)}"}, 403)
         if route == "/user/repos":
             return self.page(REPOS, q)
@@ -324,6 +326,8 @@ def test_the_test_button(gt):
     gt.scopes = {"read:repository"}  # the token has no issue scope
     got = h.test()
     assert got.state == "misconfigured" and "required scope" in got.detail
+    gt.scopes = {"write:issue", "read:repository"}  # Gitea 28.4.0 also wants read:user for /user/repos
+    assert h.test().state == "misconfigured" and "read:user" in h.test().detail
     gt.scopes = {"read:repository", "read:issue"}
     gt.signed = False  # a wrong token is an anonymous reader to Gitea, and /user/repos needs a signed in user
     assert h.test().state == "needs_auth"

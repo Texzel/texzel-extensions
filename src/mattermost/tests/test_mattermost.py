@@ -60,6 +60,7 @@ class FakeMattermost:
                 ("POST", "/channels/direct", self.direct),
                 ("GET", "/channels/([a-z0-9]{26})/posts", self.channel_posts),
                 ("POST", "/posts", self.create),
+                ("GET", "/posts/([a-z0-9]{26})", self.one_post),
                 ("POST", f"/teams/{TEAM}/posts/search", self.search),
                 ("POST", "/users/ids", lambda b, q: [{"id": i, "username": "priya"} for i in b if i == PRIYA])]
 
@@ -85,7 +86,12 @@ class FakeMattermost:
         mine = [p for p in self.posts if p["channel_id"] == cid][-int(query["per_page"]):]
         return {"order": [p["id"] for p in mine], "posts": {p["id"]: p for p in mine}}
 
+    def one_post(self, body, query, pid):
+        return next((p for p in self.posts if p["id"] == pid), None) or failure(404, "app.post.get.app_error", "Unable to get post.")
+
     def create(self, body, query):
+        if body.get("root_id") and not any(p["id"] == body["root_id"] and not p["root_id"] for p in self.posts):  # a real server takes only the first post of a thread
+            return failure(400, "api.post.create_post.root_id.app_error", "Invalid RootId parameter.")
         if body["channel_id"] not in {c["id"] for c in CHANNELS}:
             return failure(400, "api.context.invalid_param.app_error", "Invalid post.channel_id parameter.")
         if body["pending_post_id"] in self.pending:  # the same request again inside the 30 seconds: the first post comes back
@@ -127,8 +133,24 @@ def test_a_message_goes_to_the_default_channel_with_the_sign_in(mm):
 
 def test_a_channel_name_and_a_thread_are_used(mm):
     thread = "p" + "9" * 25
+    mm.posts.append({"id": thread, "channel_id": PRIVATE, "root_id": "", "message": "First", "props": {}, "delete_at": 0})
     harness(mm, channel="").action("send_message", {"text": "Done", "channel": "~budget", "thread": thread})
-    assert (mm.posts[0]["channel_id"], mm.posts[0]["root_id"]) == (PRIVATE, thread)
+    assert (mm.posts[-1]["channel_id"], mm.posts[-1]["root_id"]) == (PRIVATE, thread)
+
+
+def test_the_id_of_a_reply_answers_in_the_thread_of_its_first_post(mm):
+    first, reply = "p" + "8" * 25, "p" + "9" * 25
+    mm.posts += [{"id": first, "channel_id": PRIVATE, "root_id": "", "message": "First", "props": {}, "delete_at": 0},
+                 {"id": reply, "channel_id": PRIVATE, "root_id": first, "message": "Reply", "props": {}, "delete_at": 0}]
+    harness(mm, channel="").action("send_message", {"text": "Done", "channel": "~budget", "thread": reply})
+    assert mm.posts[-1]["root_id"] == first
+
+
+@pytest.mark.parametrize("thread", ["../users/me", "p" * 25, "P" * 26])
+def test_a_thread_that_is_no_post_id_is_refused(mm, thread):
+    with pytest.raises(Refused, match="id of a post"):
+        harness(mm).action("send_message", {"text": "Done", "thread": thread})
+    assert mm.posts == []
 
 
 def test_a_channel_id_is_used_without_a_lookup(mm):
@@ -137,9 +159,10 @@ def test_a_channel_id_is_used_without_a_lookup(mm):
 
 
 def test_a_message_cannot_alert_the_whole_channel(mm):
-    harness(mm).action("send_message", {"text": "@channel and @all and @here, but hello@here.example and @alice stay"})
+    harness(mm).action("send_message", {"text": "@channel and @all and @here, but hello@here.example and @alice stay. Also _@all_ and @ALL_"})
     text = mm.posts[0]["message"]
     assert "@​channel" in text and "@​all" in text and "@​here," in text and "hello@here.example" in text and "@alice" in text
+    assert "_@​all_" in text and "@​ALL_" in text  # Mattermost alerts the channel for these, checked on a real server
 
 
 def test_a_second_try_of_the_same_step_adds_nothing(mm):

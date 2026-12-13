@@ -56,6 +56,11 @@ def fetch(ctx, method: str, path: str, *, json=None, params=None):
     if code >= 400:
         if not isinstance(body, dict) or not body.get("code"):
             raise Refused(f"The site answered {code}, and the answer is not from the WordPress REST API. {CHECK_ADDRESS} The permalinks must not be set to Plain.")
+        params = (body.get("data") or {}).get("params") if isinstance(body.get("data"), dict) else None
+        if code == 400 and body.get("code") == "rest_invalid_param" and isinstance(params, dict) and "status" in params:
+            # A wrong or revoked application password makes the request a visit without a sign in, and a visitor may not ask for the status of a post. Ask who we are.
+            if ctx.http.request("GET", root(ctx) + "/users/me").status_code == 401:
+                raise NeedsSignIn("WordPress did not accept your user name and application password. Make a new application password and sign in again.")
         message = html.unescape(re.sub(r"<[^>]+>", "", str(body.get("message") or "")))[:300]  # some messages have markup
         raise Denied(f"WordPress refused this: {message}", str(body["code"]), body.get("data") if isinstance(body.get("data"), dict) else None)
     if not isinstance(body, (dict, list)):

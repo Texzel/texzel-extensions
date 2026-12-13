@@ -1,6 +1,6 @@
 # Mattermost for Texzel
 
-Posts messages to your own [Mattermost](https://mattermost.com) server, finds messages, lists channels, and tells a channel when a recording is ready. It is written for Mattermost 10.11 (the ESR release).
+Posts messages to your own [Mattermost](https://mattermost.com) server, finds messages, lists channels, and tells a channel when a recording is ready. It is written for Mattermost 10.11 (the ESR release), and was also tried on 12.2.
 
 ## Set up
 

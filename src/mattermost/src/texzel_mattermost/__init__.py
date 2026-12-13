@@ -13,7 +13,7 @@ from texzel_ext import Extension, Health, NeedsSignIn, Option, RateLimited, Refu
 ext = Extension()
 
 ID = re.compile(r"^[a-z0-9]{26}$")
-MASS = re.compile(r"(?<![\w@])@(all|channel|here)\b", re.IGNORECASE)
+MASS = re.compile(r"(?<![^\W_@])@(all|channel|here)(?![^\W_])", re.IGNORECASE)  # an underscore is no word character here: Mattermost alerts on `_@all_`
 CHECK_ADDRESS = "Check the server address in the settings."
 
 
@@ -101,8 +101,11 @@ def post(ctx, channel: str, text: str, thread: str = "") -> dict:
     if earlier:
         return {"id": need(earlier, "id"), "channel_id": channel, "saved": False, "message": "This message was already in the channel. Nothing was added."}
     body = {"channel_id": channel, "message": quiet(text), "pending_post_id": key.replace("-", "")[:26], "props": {"texzel_key": key}}
-    if thread:
-        body["root_id"] = thread
+    if thread:  # Mattermost takes only the first post of a thread as root_id, and refuses the id of a reply
+        if not ID.match(thread):
+            raise Refused("The thread must be the id of a post: 26 small letters and digits.")
+        first = call(ctx, "GET", f"/posts/{thread}")
+        body["root_id"] = str(first.get("root_id") or thread) if isinstance(first, dict) else thread
     made = call(ctx, "POST", "/posts", json=body)
     return {"id": need(made, "id"), "channel_id": channel, "saved": True, "message": "Posted the message."}
 

@@ -30,6 +30,7 @@ class FakeWordPress:
         self.terms = {"categories": {1: "Uncategorized", 2: "Q&amp;A"}, "tags": {}}
         self.written: list[dict] = []  # the body of each write
         self.others = {99}  # ids of posts of another author
+        self.signed = True
 
     def can(self, cap):
         return cap in ROLES[self.role]
@@ -47,6 +48,10 @@ class FakeWordPress:
         if self.answer is not None:
             return self.answer
         body = json.loads(request.content) if request.content else None
+        if not self.signed:  # a wrong or revoked application password is a visit without a sign in, on WordPress 6.9.4 and 7.2 (checked on real sites)
+            if path == "/posts" and "status" in request.url.params:
+                return failure(400, "rest_invalid_param", "Invalid parameter(s): status", params={"status": "Status is forbidden."})
+            return failure(401, "rest_not_logged_in", "You are not currently logged in.")
         if request.method != "GET":
             self.written.append(body)
         for method, pattern, fn in [("GET", "/users/me", self.me), ("GET", "/posts", self.list_posts), ("POST", "/posts", self.create), ("GET", r"/posts/(\d+)", self.read),
@@ -386,6 +391,14 @@ def test_each_failure_says_what_to_do(wp, answer, error):
     wp.answer = answer
     with pytest.raises(error):
         harness(wp).action("find_posts", {})
+
+
+@pytest.mark.parametrize("action, inputs", [("find_posts", {}), ("create_draft", NOTES)])
+def test_a_wrong_application_password_asks_for_a_new_sign_in(wp, action, inputs):
+    wp.signed = False
+    with pytest.raises(NeedsSignIn):
+        harness(wp).action(action, inputs)
+    assert wp.posts == {}
 
 
 def test_a_refusal_has_the_message_without_markup_cut_to_300_characters(wp):

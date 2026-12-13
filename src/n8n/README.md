@@ -1,6 +1,6 @@
 # n8n for Texzel
 
-Starts workflows on your own [n8n](https://github.com/n8n-io/n8n) server, lists your workflows and their recent runs, and turns a workflow on or off. n8n is a self-hosted tool that links services in workflows.
+Starts workflows on your own [n8n](https://github.com/n8n-io/n8n) server, lists your workflows and their recent runs, and turns a workflow on or off. n8n is a self-hosted tool that links services in workflows. This was built against n8n 3.6.2.
 
 ## Set up
 

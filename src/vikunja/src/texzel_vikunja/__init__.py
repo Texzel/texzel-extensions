@@ -193,7 +193,12 @@ class Vikunja(TaskConnector):
         if not item_id.isdigit():
             raise Refused("This item has no Vikunja id.")
         values = {"title": task.title[:TITLE_MAX], "done": task.done, "due_date": f"{day(task.due)}T12:00:00Z" if task.due else ZERO}
-        data, _ = self.call(ctx, "POST", "/tasks/bulk", body={"task_ids": [int(item_id)], "fields": ["title", "done", "due_date"], "values": values})
+        try:
+            data, _ = self.call(ctx, "POST", "/tasks/bulk", body={"task_ids": [int(item_id)], "fields": ["title", "done", "due_date"], "values": values})
+        except Refused as e:
+            if "bulk editing" in str(e):  # Vikunja answers 400 "Need at least one tasks to do bulk editing" for a task that is gone or that it may not change
+                raise Gone("Vikunja has no task with this id that this token may change. It may have been deleted in Vikunja.") from None
+            raise
         rows = data.get("tasks") if isinstance(data, dict) else data
         return item_of(rows[0] if isinstance(rows, list) and rows else None)
 
@@ -209,8 +214,10 @@ class Vikunja(TaskConnector):
         saved = ctx.state.get("sync") or {}
         full_at = utc(saved.get("full_at"))
         full = saved.get("project") != pid or not saved.get("since") or full_at is None or now - full_at > FULL_EVERY
-        # `updated` is Vikunja's own clock, so the next read starts from the newest `updated` that we saw. `>=` keeps a task that shares that second.
-        flt = f"done = false || updated >= {stamp(now - DONE_WINDOW)}" if full else f"updated >= {saved['since']}"
+        # `updated` is Vikunja's own clock, so the next read starts from the newest `updated` that we saw. On SQLite, Vikunja 2.8.0 compares the text, and `>=` drops a task
+        # that shares the second of the date. So the read starts one second before it.
+        since = utc(saved.get("since"))
+        flt = f"done = false || updated >= {stamp(now - DONE_WINDOW)}" if full or since is None else f"updated >= {stamp(since - dt.timedelta(seconds=1))}"
         rows, cut = self.pages(ctx, f"/projects/{pid}/tasks", {"filter": flt, "sort_by": ["updated", "id"], "order_by": ["asc", "asc"], "per_page": 50})
         items = [item_of(t) for t in rows]
         newest = max([i.updated for i in items] + [saved.get("since", "")])

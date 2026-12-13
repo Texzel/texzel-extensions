@@ -1,6 +1,6 @@
 # WordPress for Texzel
 
-Writes draft posts on your own [WordPress](https://wordpress.org) site, changes them, publishes them when you say so, and finds and reads posts. It is written for WordPress 6.9 and needs no plugin.
+Writes draft posts on your own [WordPress](https://wordpress.org) site, changes them, publishes them when you say so, and finds and reads posts. It is written for WordPress 6.9, was also tried on 7.2, and needs no plugin.
 
 ## Set up
 

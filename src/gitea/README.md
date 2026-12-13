@@ -50,12 +50,13 @@ A workflow step that opens an issue:
 
 Texzel permissions: none from Texzel. The extension connects to the server that you type, and nothing else.
 
-Token permissions in Gitea (the scopes of the token). Give the token these two:
+Token permissions in Gitea (the scopes of the token). Give the token these three:
 
 | Scope | Why |
 |---|---|
 | `write:issue` | Opening, commenting on and closing issues, and reading issues, comments and labels. A write scope includes the read scope |
 | `read:repository` | The Default repository menu, `list_repos`, and the Test button |
+| `read:user` | Gitea asks for it together with `read:repository` when the extension lists your repositories. Without it, the menu, `list_repos` and the Test button fail with 403 |
 
 Leave out every other scope. The token acts as your Gitea account, so it can reach every repository that your account can reach. The scopes do not limit a token to one repository. If that is too wide, make a second Gitea account for Texzel, and give it access to only the repositories that you choose.
 

@@ -152,7 +152,8 @@ class FakeVikunja:
                     ok = task["done"] == (value == "true")
                 else:
                     have = at(task["updated" if field == "updated" else "due_date"])
-                    ok = have >= at(value) if op == ">=" else have < at(value)
+                    # Vikunja 2.8.0 on SQLite compares text, so `updated >= T` drops a task that was updated in the second T (seen on a real server)
+                    ok = (have > at(value) if field == "updated" else have >= at(value)) if op == ">=" else have < at(value)
                 if ok:
                     break
             else:
@@ -262,7 +263,7 @@ def test_update_can_finish_and_reopen_a_task(vk):
 
 def test_update_of_a_task_that_is_gone_is_refused_and_a_bad_id_never_reaches_vikunja(vk):
     h = harness(vk)
-    with pytest.raises(Refused, match="Need at least one tasks"):
+    with pytest.raises(Refused, match="no task with this id"):
         h.update("999", h.task(text="x"))
     with pytest.raises(Refused, match="no Vikunja id"):
         h.update("abc", h.task(text="x"))
@@ -300,6 +301,14 @@ def test_the_next_list_asks_only_for_what_changed_and_is_not_complete(vk):
     assert not got.complete and [i.title for i in got.items] == ["B changed"]
     sent = httpx.URL(vk.calls[-1].url).params
     assert re.fullmatch(r"updated >= 20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ", sent["filter"]) and sent.get_list("sort_by") == ["updated", "id"]
+
+
+def test_a_task_changed_in_the_second_of_the_last_read_is_not_missed(vk):
+    vk.seed("A")
+    h = harness(vk)
+    h.list_items()
+    vk.seed("Late", updated=h.state["sync"]["since"])  # changed in the same second, but after the read
+    assert "Late" in [i.title for i in h.list_items().items]
 
 
 def test_a_task_deleted_in_vikunja_is_noticed_by_the_full_list_of_the_next_day(vk):
