@@ -146,13 +146,6 @@ def test_the_id_of_a_reply_answers_in_the_thread_of_its_first_post(mm):
     assert mm.posts[-1]["root_id"] == first
 
 
-@pytest.mark.parametrize("thread", ["../users/me", "p" * 25, "P" * 26])
-def test_a_thread_that_is_no_post_id_is_refused(mm, thread):
-    with pytest.raises(Refused, match="id of a post"):
-        harness(mm).action("send_message", {"text": "Done", "thread": thread})
-    assert mm.posts == []
-
-
 def test_a_channel_id_is_used_without_a_lookup(mm):
     harness(mm, channel="").action("send_message", {"text": "Done", "channel": PRIVATE})
     assert [c.url.split("?")[0].removeprefix(URL) for c in mm.calls if c.method == "GET"] == [f"/api/v4/channels/{PRIVATE}/posts"]

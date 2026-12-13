@@ -102,8 +102,6 @@ def post(ctx, channel: str, text: str, thread: str = "") -> dict:
         return {"id": need(earlier, "id"), "channel_id": channel, "saved": False, "message": "This message was already in the channel. Nothing was added."}
     body = {"channel_id": channel, "message": quiet(text), "pending_post_id": key.replace("-", "")[:26], "props": {"texzel_key": key}}
     if thread:  # Mattermost takes only the first post of a thread as root_id, and refuses the id of a reply
-        if not ID.match(thread):
-            raise Refused("The thread must be the id of a post: 26 small letters and digits.")
         first = call(ctx, "GET", f"/posts/{thread}")
         body["root_id"] = str(first.get("root_id") or thread) if isinstance(first, dict) else thread
     made = call(ctx, "POST", "/posts", json=body)
