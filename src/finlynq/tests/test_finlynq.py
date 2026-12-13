@@ -8,7 +8,7 @@ import pytest
 from texzel_ext import NeedsSignIn, RateLimited, Refused, TryAgain
 from texzel_ext.testing import Harness
 
-from texzel_finlynq import NEEDED, ext
+from texzel_finlynq import DIRECT, NEEDED, REPORTS, ext
 
 ROOT = Path(__file__).resolve().parent.parent
 URL = "https://money.example.test"
@@ -20,6 +20,7 @@ class FakeFinlynq:
     def __init__(self):
         self.calls, self.asked, self.rows, self.tools = [], [], {}, set(NEEDED)  # the harness writes each request to `calls`
         self.answer: httpx.Response | None = None
+        self.accounts, self.transfers = ACCOUNTS, []
 
     def match(self, request: httpx.Request) -> httpx.Response:
         assert str(request.url) == URL + "/api/mcp"
@@ -38,9 +39,13 @@ class FakeFinlynq:
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": result})
 
     def get_account_balances(self, args):
-        return {"accounts": ACCOUNTS}
+        return {"accounts": self.accounts}
 
     def manage_transactions(self, args):
+        if args["op"] == "delete":
+            return {"message": "Transaction #101 deleted"} if args["expected"]["payee"] == "Corner Cafe" else "Error: Refusing to delete transaction #101: you said payee"
+        if args["op"] == "update":
+            return {"message": f"Transaction #{args['id']} updated", "fieldsUpdated": ["category_id"]} if args["id"] == 101 else f"Error: Transaction #{args['id']} not found"
         row = args["transactions"][0]
         acct = next((a for a in ACCOUNTS if a["id"] == row.get("account_id") or a["name"] == row.get("account")), None)
         if acct is None:
@@ -51,7 +56,72 @@ class FakeFinlynq:
         self.rows[row["external_id"]] = row
         return {"imported": 1, "results": [{"index": 0, "success": True, "transactionId": 101, "resolvedAccount": info}]}
 
+    def manage_transfers(self, args):
+        if args["op"] == "delete":
+            if args["transactionId"] != 201:
+                return "Error: No transfer pair found for the given linkId/transactionId"
+            if "confirmation_token" not in args:
+                return {"preview": True, "summary": {}, "confirmationToken": "tok"}
+            assert args["confirmation_token"] == "tok"
+            self.deleted = True
+            return {"message": "Transfer deleted (2 rows)"}
+        if args["op"] == "update":
+            return {"message": "Transfer updated"}
+        if args["toAccount"] == "Nope":
+            return 'Error: Destination account "Nope" not found.'
+        self.transfers.append(args)
+        return {"linkId": "l1", "fromTransactionId": 201, "toTransactionId": 202, "message": f"Transferred {args['amount']} USD from {args['fromAccount']} to {args['toAccount']}"}
+
+    deleted = False
+
+    def get_categories(self, args):
+        return [{"id": 31, "name": "Food", "type": "E"}, {"id": 32, "name": "Home", "type": "E"}]
+
+    def manage_splits(self, args):
+        return [] if args["op"] == "list" else {"message": f"Replaced with {len(args['splits'])} splits"}
+
+    def portfolio_record_entry(self, args):
+        self.transfers.append(args | {"toAccount": "", "amount": args.get("amount", 1)})
+        return {"message": "Recorded"}
+
+    def direct(self, args):
+        return [{"id": 4, "name": "Car", "conditions": {"all": [{"field": "payee", "op": "contains", "value": "Corner Cafe"}]}}] if args.get("op") == "list" else {"id": 4, "message": "ok"}
+
+    manage_budgets = manage_subscriptions = manage_accounts = manage_categories = manage_holdings = manage_loans = manage_rules = direct
+
+    def get_weekly_recap(self, args):
+        tag = lambda n: {"amount": n, "currency": "USD", "type": "reporting"}  # noqa: E731
+        return {"weekStart": "2026-12-07", "weekEnd": "2026-12-13", "reportingCurrency": "USD", "spending": {"total": tag(1234.5), "previousWeekTotal": tag(95)}, "income": tag(0), "netCashFlow": tag(-1234.5)}
+
+    def get_spending_trends(self, args):
+        return {"totalsByPeriod": []}
+
+    def get_portfolio_returns(self, args):
+        return {"days": ["x" * 100] * 3000}
+
+    def get_fx_rate(self, args):
+        return {"rate": 0.92, "asked": args}
+
+    def get_income_statement(self, args):
+        return {"reportingCurrency": "USD", "rows": [{"category": "Salary", "category_type": "I", "total": 3000, "count": 1},
+                                                     {"category": "Eating out", "category_type": "E", "total": -80.5, "count": 6}, {"category": "Returns", "category_type": "E", "total": 20, "count": 1}]}
+
+    def get_net_worth(self, args):
+        return {"reportingCurrency": "USD", "total": {k: {"amount": v, "currency": "USD", "type": "reporting"} for k, v in (("assets", 1250), ("liabilities", -200), ("net", 1050))}}
+
+    def manage_goals(self, args):
+        return self.goal_rows if args == {"op": "list"} else {"id": 1, "message": "ok"}
+
+    goal_rows = [{"id": 1, "name": "Holiday", "target_amount": "1000", "currency": "USD", "deadline": None, "currentAmount": 400, "remaining": 600, "monthlyNeeded": 0}]
+
+    def get_spotlight_items(self, args):
+        return {"items": [{"type": "overspent_budget", "severity": "warning", "title": "Eating out over budget", "description": "$90.00 of $80.00", "amount": 10},
+                          {"type": "uncategorized", "severity": "info", "title": "3 uncategorized transaction(s)"}]}
+
     def search_transactions(self, args):
+        if "tags" in args:
+            rows = [t for t in self.transfers if args["tags"] in t["tags"] and args.get("start_date") in (None, t.get("date"))]
+            return {"results": [r for t in rows for r in ({"id": 202, "amount": t["amount"]}, {"id": 201, "amount": -t["amount"]})]}
         return {"count": 1, "results": [{"id": 101, "date": "2026-12-01", "payee": "Corner Cafe", "amount": -12.5, "currency": "USD", "account": "Cash", "category": None, "note": None}]}
 
     def get_budget_summary(self, args):
@@ -164,3 +234,222 @@ def test_each_failure_says_what_to_do(fin, answer, error):
     fin.answer = answer
     with pytest.raises(error):
         harness(fin).action("balances", {})
+
+
+MOVE = {"from_account": "Cash", "to_account": "Savings", "amount": 100}
+TWO_CURRENCIES = [*ACCOUNTS, {"id": 11, "name": "Rupees", "currency": "LKR", "balance": 5000, "isInvestment": False}]
+
+
+def test_a_transfer(fin):
+    out = harness(fin).action("record_transfer", MOVE | {"date": "2026-12-01", "received": 30000, "note": "Rent"})
+    assert out == {"id": "201", "saved": True, "message": "Transferred 100 USD from Cash to Savings"}
+    sent = fin.transfers[0]
+    assert (sent["op"], sent["receivedAmount"], sent["date"], sent["note"]) == ("record", 30000, "2026-12-01", "Rent")
+
+
+@pytest.mark.parametrize("extra", [{}, {"date": "2026-12-01"}])
+def test_a_second_try_of_a_transfer_adds_nothing_and_another_one_does(fin, extra):
+    h, run = harness(fin), ext.action_handlers["record_transfer"]
+    first, second = (run(h._ctx("run-1/step-1"), MOVE | extra) for _ in range(2))
+    assert first["saved"] is True and second["saved"] is False and first["id"] == second["id"] == "201" and len(fin.transfers) == 1
+    assert run(h._ctx("run-2/step-1"), MOVE | extra)["saved"] is True
+
+
+def test_a_transfer_that_finlynq_refuses_or_does_not_confirm(fin, monkeypatch):
+    with pytest.raises(Refused, match="Nope"):
+        harness(fin).action("record_transfer", MOVE | {"to_account": "Nope"})
+    monkeypatch.setattr(fin, "manage_transfers", lambda args: {})
+    with pytest.raises(Refused, match="before you try again"):
+        harness(fin).action("record_transfer", MOVE)
+
+
+def test_an_edit_sends_only_what_changes(fin):
+    h = harness(fin)
+    assert h.action("edit_transaction", {"id": "101", "category": "Travel"}) == {"id": "101", "message": "Transaction #101 updated"}
+    assert fin.asked[0] == ("manage_transactions", {"op": "update", "id": 101, "category": "Travel"})
+    with pytest.raises(Refused, match="not found"):
+        h.action("edit_transaction", {"id": "5", "note": ""})
+
+
+def test_an_edit_with_nothing_to_change_or_a_bad_id_never_reaches_finlynq(fin):
+    with pytest.raises(Refused, match="Say what to change"):
+        harness(fin).action("edit_transaction", {"id": "101"})
+    for bad in ({"amount": -5}, {"id": "1; drop"}):
+        with pytest.raises(Exception, match="do not match"):
+            harness(fin).action("edit_transaction", {"id": "101"} | bad)
+    assert fin.asked == []
+
+
+def test_income_and_spending(fin):
+    out = harness(fin).action("income_and_spending", {"from": "2026-12-01", "to": "2026-12-31"})
+    assert (out["currency"], out["income"], out["spending"]) == ("USD", 3000, 60.5)
+    assert [(c["name"], c["kind"], c["amount"]) for c in out["categories"]] == [("Salary", "income", 3000), ("Eating out", "spending", 80.5), ("Returns", "spending", -20)]
+
+
+def test_totals_over_several_currencies_are_refused_not_wrong(fin):
+    fin.accounts = TWO_CURRENCIES
+    h = harness(fin)
+    with pytest.raises(Refused, match="more than one currency"):
+        h.action("income_and_spending", {"from": "2026-12-01", "to": "2026-12-31"})
+    assert h.action("needs_attention", {}) == {"text": "3 uncategorized transaction(s)", "items": [{"title": "3 uncategorized transaction(s)", "severity": "info"}]}
+
+
+def test_net_worth_goals_and_attention(fin):
+    h = harness(fin)
+    assert h.action("net_worth", {}) == {"currency": "USD", "assets": 1250, "debts": -200, "net": 1050}
+    assert h.action("goals", {}) == {"goals": [{"name": "Holiday", "target": 1000, "now": 400, "left": 600, "monthly": 0, "currency": "USD", "deadline": ""}]}
+    fin.goal_rows = []
+    assert h.action("goals", {}) == {"goals": []}
+    assert [i["title"] for i in h.action("needs_attention", {})["items"]] == ["Eating out over budget", "3 uncategorized transaction(s)"]
+
+
+def test_a_net_worth_with_parts_missing_is_not_shown_as_zero(fin, monkeypatch):
+    monkeypatch.setattr(fin, "get_net_worth", lambda args: {"total": {}})
+    with pytest.raises(Refused, match="cannot read"):
+        harness(fin).action("net_worth", {})
+
+
+def test_an_edit_of_the_amount_keeps_the_direction(fin):
+    harness(fin).action("edit_transaction", {"id": "101", "amount": 15, "date": "2026-12-02"})
+    assert fin.asked[-1] == ("manage_transactions", {"op": "update", "id": 101, "amount": -15, "date": "2026-12-02"})
+    assert fin.deleted is False
+
+
+def test_the_amount_of_a_transfer_side_or_an_investment_or_an_old_entry_is_not_changed(fin, monkeypatch):
+    h = harness(fin)
+    row = {"id": 201, "amount": -100, "account": "Cash"}
+    monkeypatch.setattr(fin, "search_transactions", lambda args: {"results": [row]})
+    with pytest.raises(Refused, match="edit_transfer"):
+        h.action("edit_transaction", {"id": "201", "amount": 5})
+    row["account"] = "Shares"
+    with pytest.raises(Refused, match="investment account"):
+        h.action("edit_transaction", {"id": "201", "amount": 5})
+    with pytest.raises(Refused, match="newest 500"):
+        h.action("edit_transaction", {"id": "7", "amount": 5})
+    assert not [a for _, a in fin.asked if a.get("op") == "update"] and fin.deleted is False
+
+
+def test_edit_and_delete_a_transfer(fin):
+    h = harness(fin)
+    assert h.action("edit_transfer", {"id": "201", "amount": 120, "received": 9})["message"] == "Transfer updated"
+    assert fin.asked[-1][1] == {"op": "update", "transactionId": 201, "amount": 120, "receivedAmount": 9}
+    with pytest.raises(Refused, match="Say what to change"):
+        h.action("edit_transfer", {"id": "201"})
+    assert h.action("delete_transfer", {"id": "201"})["message"] == "Transfer deleted (2 rows)" and fin.deleted
+    with pytest.raises(Refused, match="No transfer pair"):
+        h.action("delete_transfer", {"id": "5"})
+
+
+def test_a_delete_names_the_payee_so_a_wrong_id_is_refused(fin):
+    assert harness(fin).action("delete_transaction", {"id": "101", "payee": "Corner Cafe"})["id"] == "101"
+    with pytest.raises(Refused, match="Refusing to delete"):
+        harness(fin).action("delete_transaction", {"id": "101", "payee": "Other"})
+
+
+def test_a_split_takes_the_direction_of_the_transaction_and_exact_categories(fin):
+    h = harness(fin)
+    h.action("split_transaction", {"id": "101", "parts": [{"category": "food", "amount": 10}, {"category": "Home", "amount": 2.5, "note": "Soap"}]})
+    assert fin.asked[-1][1]["splits"] == [{"category_id": 31, "amount": -10}, {"category_id": 32, "amount": -2.5, "note": "Soap"}]
+    with pytest.raises(Refused, match="Foods"):
+        h.action("split_transaction", {"id": "101", "parts": [{"category": "Foods", "amount": 10}, {"category": "Home", "amount": 2.5}]})
+
+
+@pytest.mark.parametrize("inputs, want", [
+    ({"kind": "buy", "holding": "VEQT", "quantity": 2}, {"entry_type": "buy", "account": "Shares", "holding": "VEQT", "qty": 2, "totalCost": 100}),
+    ({"kind": "sell", "holding": "VEQT", "quantity": 2}, {"entry_type": "sell", "account": "Shares", "holding": "VEQT", "qty": 2, "totalProceeds": 100}),
+    ({"kind": "dividend", "currency": "USD", "holding": "VEQT"}, {"entry_type": "income_expense", "account": "Shares", "incomeType": "dividend", "currency": "USD", "amount": 100, "relatedHolding": "VEQT"}),
+    ({"kind": "fee", "currency": "USD"}, {"entry_type": "income_expense", "account": "Shares", "incomeType": "fee", "currency": "USD", "amount": -100}),
+    ({"kind": "deposit", "other_account": "Cash"}, {"entry_type": "deposit", "sourceAccount": "Cash", "destAccount": "Shares", "amount": 100}),
+    ({"kind": "withdrawal", "other_account": "Cash"}, {"entry_type": "withdrawal", "sourceAccount": "Shares", "destAccount": "Cash", "amount": 100})])
+def test_investment_entries_once_each(fin, inputs, want):
+    h, run = harness(fin), ext.action_handlers["record_investment"]
+    first, second = (run(h._ctx("run-1/step-1"), {"account": "Shares", "amount": 100} | inputs) for _ in range(2))
+    assert first["saved"] is True and second["saved"] is False
+    sent = [a for n, a in fin.asked if n == "portfolio_record_entry"]
+    assert len(sent) == 1 and {k: v for k, v in sent[0].items() if k != "tags"} == want
+
+
+@pytest.mark.parametrize("kind", ["buy", "dividend", "deposit"])
+def test_an_investment_entry_with_parts_missing_never_reaches_finlynq(fin, kind):
+    with pytest.raises(Refused, match="needs"):
+        harness(fin).action("record_investment", {"kind": kind, "account": "Shares", "amount": 100})
+    assert fin.asked == []
+
+
+DAY = "2026-12-01"
+DIRECT_CASES = {
+    "set_budget": ({"category": "Food", "month": "2026-12", "amount": 0}, {"category": "Food", "month": "2026-12", "amount": 0}),
+    "add_goal": ({"name": "Car", "type": "savings", "target": 5}, {"name": "Car", "type": "savings", "target_amount": 5}),
+    "edit_goal": ({"goal": "Car", "target": 6, "new_name": "Bike"}, {"goal": "Car", "target_amount": 6, "name": "Bike"}),
+    "delete_goal": ({"goal": "Car"}, {"goal": "Car"}),
+    "add_subscription": ({"name": "Music", "amount": 5, "cadence": "monthly", "next_date": DAY, "note": "x"}, {"name": "Music", "amount": 5, "cadence": "monthly", "next_billing_date": DAY, "notes": "x"}),
+    "edit_subscription": ({"id": 4, "status": "paused"}, {"id": 4, "status": "paused"}),
+    "delete_subscription": ({"name": "Music"}, {"name": "Music"}),
+    "add_account": ({"name": "Card", "type": "debt"}, {"name": "Card", "type": "L"}),
+    "edit_account": ({"account": "Card", "new_name": "Visa"}, {"account": "Card", "name": "Visa"}),
+    "add_category": ({"name": "Pets", "type": "expense"}, {"name": "Pets", "type": "E"}),
+    "rename_category": ({"name": "Pets", "new_name": "Cat"}, {"name": "Pets", "new_name": "Cat"}),
+    "add_holding": ({"name": "Coin", "account": "Shares", "crypto": True}, {"name": "Coin", "account": "Shares", "isCrypto": True}),
+    "add_loan": ({"name": "Bike", "principal": 100, "annual_rate": 0, "start_date": DAY}, {"name": "Bike", "principal": 100, "annual_rate": 0, "start_date": DAY}),
+    "edit_loan": ({"id": 4, "extra_payment": 0}, {"id": 4, "extra_payment": 0}),
+    "record_loan_interest": ({"loan_id": 4, "period_date": DAY}, {"loan_id": 4, "period_date": DAY}),
+    "add_rule": ({"payee": "Shop", "category": "Food"}, {"match_payee": "Shop", "assign_category": "Food"}),
+    "delete_rule": ({"id": 4}, {"id": 4}),
+}
+
+
+@pytest.mark.parametrize("action", sorted(DIRECT))
+def test_each_direct_action_sends_the_names_that_finlynq_knows(fin, action):
+    inputs, want = DIRECT_CASES[action]
+    out = harness(fin).action(action, inputs)
+    tool, fixed, _ = DIRECT[action]
+    assert fin.asked[-1] == (tool, want | fixed) and out["message"] == "ok"
+
+
+def test_a_second_rule_or_loan_and_an_empty_edit_are_refused(fin):
+    h = harness(fin)
+    for action, inputs in (("add_rule", {"payee": "corner cafe", "category": "Food"}), ("add_loan", DIRECT_CASES["add_loan"][0] | {"name": "car"})):
+        with pytest.raises(Refused, match="already has one"):
+            h.action(action, inputs)
+    with pytest.raises(Refused, match="Say what to change"):
+        h.action("edit_loan", {"id": 4})
+
+
+def test_find_by_account_and_tag(fin):
+    h = harness(fin)
+    h.action("find_transactions", {"account": "cash", "tag": "trip"})
+    assert fin.asked[-1][1] == {"limit": 20, "tags": "trip", "account_id": 7}
+    with pytest.raises(Refused, match="exact name"):
+        h.action("find_transactions", {"account": "Nope"})
+
+
+def test_reports(fin):
+    h = harness(fin)
+    assert h.action("report", {"name": "exchange_rate", "options": {"from": "USD", "to": "EUR"}}) == {"name": "exchange_rate", "data": {"rate": 0.92, "asked": {"from": "USD", "to": "EUR"}}}
+    assert h.action("report", {"name": "categories"})["data"]["items"][0]["name"] == "Food"
+    with pytest.raises(Refused, match="too long"):
+        h.action("report", {"name": "investment_returns"})
+    with pytest.raises(Exception, match="do not match"):
+        h.action("report", {"name": "manage_accounts"})
+
+
+@pytest.mark.parametrize("name", [n for n, (_, fixed) in REPORTS.items() if "op" in fixed])
+def test_a_report_can_never_be_turned_into_a_change(fin, name):
+    harness(fin).action("report", {"name": name, "options": {"op": "delete", "transaction_id": 1}})
+    assert fin.asked[-1][1]["op"] == REPORTS[name][1]["op"] in ("list", "rules")
+
+
+def test_trends_over_several_currencies_are_refused(fin):
+    harness(fin).action("report", {"name": "spending_trends", "options": {"period": "monthly"}})
+    fin.accounts = TWO_CURRENCIES
+    with pytest.raises(Refused, match="more than one currency"):
+        harness(fin).action("report", {"name": "spending_trends", "options": {"period": "monthly"}})
+
+
+def test_the_weekly_recap(fin, monkeypatch):
+    out = harness(fin).action("weekly_recap", {"date": "2026-12-13"})
+    assert (out["from"], out["spent"], out["left"]) == ("2026-12-07", 1234.5, -1234.5)
+    assert out["text"].splitlines() == ["Spent: 1,234.50 USD", "Spent the week before: 95.00 USD", "Income: 0.00 USD", "Left over: -1,234.50 USD"]
+    monkeypatch.setattr(fin, "get_weekly_recap", lambda args: {"income": None})
+    with pytest.raises(Refused, match="cannot read"):
+        harness(fin).action("weekly_recap", {})

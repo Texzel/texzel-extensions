@@ -3,7 +3,7 @@ schema: 1
 id: finlynq
 name: Finlynq
 version: 0.1.0
-summary: Saves expenses and income to your own Finlynq server, and looks up your balances, transactions and budget.
+summary: Keeps your own Finlynq books. Saves and corrects entries, and handles budgets, goals, subscriptions, loans and investments.
 kind: code
 texzel: ">=0.1"
 author: {name: Texzel, url: "https://texzel.com"}
@@ -48,6 +48,7 @@ actions:
         currency: {type: string, pattern: "^[A-Z]{3}$", description: "A code such as USD, only when it is not the currency of the account"}
         account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq. The account from the settings when left out}
         category: {type: string, minLength: 1, maxLength: 200, description: The name of a category in Finlynq. Finlynq picks one from the payee when left out}
+        tags: {type: string, maxLength: 300, description: With commas between them}
         note: {type: string, maxLength: 1000}
     output:
       type: object
@@ -58,6 +59,508 @@ actions:
         account: {type: string}
         message: {type: string}
     sample: {id: "101", saved: true, account: Cash, message: "Saved an expense of 12.5 at Corner Cafe to Cash."}
+  - id: record_transfer
+    label: Save a transfer in Finlynq
+    summary: Adds a transfer between two of your own accounts in Finlynq. It is a note in your books. No money moves.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [from_account, to_account, amount]
+      properties:
+        from_account: {type: string, minLength: 1, maxLength: 200, description: The name of the account that the money leaves}
+        to_account: {type: string, minLength: 1, maxLength: 200, description: The name of the account that gets the money}
+        amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000, description: What left the first account, in its currency}
+        received: {type: number, exclusiveMinimum: 0, maximum: 1000000000, description: "What arrived, when the second account has another currency. Finlynq uses its own rate when left out"}
+        date: {type: string, format: date, description: "The day, as YYYY-MM-DD. Today on the Finlynq server when left out"}
+        note: {type: string, maxLength: 1000}
+    output:
+      type: object
+      required: [id, saved, message]
+      properties:
+        id: {type: string, description: The id of the side that money left}
+        saved: {type: boolean, description: False when this same transfer was already in Finlynq}
+        message: {type: string}
+    sample: {id: "201", saved: true, message: "Transferred 100 USD from Cash to Savings"}
+  - id: edit_transaction
+    label: Correct a transaction in Finlynq
+    summary: Changes one transaction. What you leave out stays as it is. For a transfer use edit_transfer.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {type: string, pattern: "^[1-9][0-9]{0,14}$", description: The id that find_transactions gives}
+        payee: {type: string, minLength: 1, maxLength: 200}
+        category: {type: string, minLength: 1, maxLength: 200, description: The name of a category in Finlynq}
+        note: {type: string, maxLength: 1000, description: The new note. It replaces the old one}
+        tags: {type: string, maxLength: 300, description: The new tags with commas between them. They replace the old ones}
+        amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000, description: The new amount in the currency of the account. Money out stays money out}
+        date: {type: string, format: date, description: "As YYYY-MM-DD"}
+    output:
+      type: object
+      required: [id, message]
+      properties:
+        id: {type: string}
+        message: {type: string}
+    sample: {id: "101", message: "Transaction #101 updated"}
+  - id: edit_transfer
+    label: Correct a transfer in Finlynq
+    summary: Changes both sides of one transfer. What you leave out stays as it is.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {type: string, pattern: "^[1-9][0-9]{0,14}$", description: The id that find_transactions gives}
+        from_account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq}
+        to_account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq}
+        amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000}
+        received: {type: number, exclusiveMinimum: 0, maximum: 1000000000}
+        date: {type: string, format: date, description: "As YYYY-MM-DD"}
+        note: {type: string, maxLength: 1000}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Transfer updated"}
+  - id: delete_transfer
+    label: Delete a transfer in Finlynq
+    summary: Deletes both sides of one transfer for good.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {type: string, pattern: "^[1-9][0-9]{0,14}$", description: The id that find_transactions gives}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Transfer deleted (2 rows)"}
+  - id: delete_transaction
+    label: Delete a transaction in Finlynq
+    summary: Deletes one transaction for good. Finlynq refuses when the payee does not fit the id.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [id, payee]
+      properties:
+        id: {type: string, pattern: "^[1-9][0-9]{0,14}$", description: The id that find_transactions gives}
+        payee: {type: string, maxLength: 200, description: The payee that this transaction has now}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Transaction #101 deleted"}
+  - id: split_transaction
+    label: Split a transaction in Finlynq
+    summary: Shares one transaction out over several categories. It replaces an earlier split.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [id, parts]
+      properties:
+        id: {type: string, pattern: "^[1-9][0-9]{0,14}$", description: The id that find_transactions gives}
+        parts: {type: array, minItems: 2, maxItems: 30, description: The parts must add up to the transaction, items: {type: object, additionalProperties: false, required: [category, amount], properties: {category: {type: string, minLength: 1, maxLength: 200, description: The name of a category in Finlynq}, amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000}, note: {type: string, maxLength: 1000}}}}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Split into 2 parts."}
+  - id: record_investment
+    label: Save an investment entry in Finlynq
+    summary: Adds a buy, a sell, a dividend, interest, a fee, a deposit or a withdrawal in an investment account. No money moves.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [kind, account, amount]
+      properties:
+        kind: {type: string, enum: [buy, sell, dividend, interest, fee, deposit, withdrawal]}
+        account: {type: string, minLength: 1, maxLength: 200, description: The name of the investment account}
+        amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000, description: The total cost or proceeds or the money that moved}
+        holding: {type: string, minLength: 1, maxLength: 200, description: The name or ticker of a holding that the account has. A buy and a sell need it}
+        quantity: {type: number, exclusiveMinimum: 0, maximum: 1000000000000, description: How many units. A buy and a sell need it}
+        currency: {type: string, pattern: "^[A-Z]{3}$", description: "A code such as USD. A dividend, interest and a fee need it"}
+        other_account: {type: string, minLength: 1, maxLength: 200, description: The bank account on the other side. A deposit and a withdrawal need it}
+        date: {type: string, format: date, description: "As YYYY-MM-DD"}
+        note: {type: string, maxLength: 1000}
+    output:
+      type: object
+      required: [saved, message]
+      properties: {saved: {type: boolean}, message: {type: string}}
+    sample: {saved: true, message: "Bought 2 units for 100 in Shares."}
+  - id: add_holding
+    label: Add a holding in Finlynq
+    summary: Adds a share, a fund or a coin to an investment account, so that you can record a buy of it.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [name, account]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq}
+        symbol: {type: string, maxLength: 50, description: The ticker}
+        currency: {type: string, pattern: "^[A-Z]{3}$", description: A code such as USD}
+        crypto: {type: boolean}
+        note: {type: string, maxLength: 500}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Holding created"}
+  - id: set_budget
+    label: Set a budget in Finlynq
+    summary: Sets the budget of one category, or of one group, for one month.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [month, amount]
+      properties:
+        category: {type: string, minLength: 1, maxLength: 200, description: The name of a category in Finlynq}
+        group: {type: string, minLength: 1, maxLength: 200, description: A group that you budget as one line. Give this or the category}
+        month: {type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$", description: "The month, as YYYY-MM"}
+        amount: {type: number, minimum: 0, maximum: 1000000000}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Budget set"}
+  - id: add_goal
+    label: Add a goal in Finlynq
+    summary: Adds a savings goal.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [name, type, target]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        type: {type: string, enum: [savings, debt_payoff, investment, emergency_fund]}
+        target: {type: number, exclusiveMinimum: 0, maximum: 1000000000}
+        deadline: {type: string, format: date, description: "As YYYY-MM-DD"}
+        account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq}
+        currency: {type: string, pattern: "^[A-Z]{3}$", description: A code such as USD}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Goal created"}
+  - id: edit_goal
+    label: Change a goal in Finlynq
+    summary: Changes one goal. What you leave out stays as it is.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [goal]
+      properties:
+        goal: {type: string, minLength: 1, maxLength: 200, description: The name of the goal}
+        target: {type: number, exclusiveMinimum: 0, maximum: 1000000000}
+        deadline: {type: string, format: date, description: "As YYYY-MM-DD"}
+        status: {type: string, enum: [active, completed, paused]}
+        new_name: {type: string, minLength: 1, maxLength: 200}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Goal updated"}
+  - id: delete_goal
+    label: Delete a goal in Finlynq
+    summary: Deletes one goal for good. Its accounts and entries stay.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [goal]
+      properties:
+        goal: {type: string, minLength: 1, maxLength: 200, description: The name of the goal}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Goal deleted"}
+  - id: add_subscription
+    label: Add a subscription in Finlynq
+    summary: Adds a subscription or a bill that comes back.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [name, amount, cadence, next_date]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000}
+        cadence: {type: string, enum: [weekly, biweekly, monthly, quarterly, semiannual, annual]}
+        next_date: {type: string, format: date, description: "As YYYY-MM-DD"}
+        currency: {type: string, pattern: "^[A-Z]{3}$", description: A code such as USD}
+        category: {type: string, minLength: 1, maxLength: 200, description: The name of a category in Finlynq}
+        account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq}
+        note: {type: string, maxLength: 1000}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Subscription created"}
+  - id: edit_subscription
+    label: Change a subscription in Finlynq
+    summary: Changes, pauses or cancels one subscription in your books. It does not cancel it at the company.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {type: integer, minimum: 1, description: The id in the report subscriptions}
+        name: {type: string, minLength: 1, maxLength: 200}
+        amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000}
+        cadence: {type: string, enum: [weekly, biweekly, monthly, quarterly, semiannual, annual]}
+        next_date: {type: string, format: date, description: "As YYYY-MM-DD"}
+        status: {type: string, enum: [active, paused, cancelled]}
+        currency: {type: string, pattern: "^[A-Z]{3}$", description: A code such as USD}
+        category: {type: string, minLength: 1, maxLength: 200, description: The name of a category in Finlynq}
+        account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq}
+        note: {type: string, maxLength: 1000}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Subscription updated"}
+  - id: delete_subscription
+    label: Delete a subscription in Finlynq
+    summary: Deletes one subscription from your books. It does not cancel it at the company.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Subscription deleted"}
+  - id: add_account
+    label: Add an account in Finlynq
+    summary: Adds an account to your books.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [name, type]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        type: {type: string, enum: [asset, debt], description: A bank account is an asset and a credit card is a debt}
+        group: {type: string, minLength: 1, maxLength: 200}
+        currency: {type: string, pattern: "^[A-Z]{3}$", description: A code such as USD}
+        alias: {type: string, maxLength: 64}
+        note: {type: string, maxLength: 1000}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Account created"}
+  - id: edit_account
+    label: Change an account in Finlynq
+    summary: Changes the name, the group, the note or the alias of one account.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [account]
+      properties:
+        account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq}
+        new_name: {type: string, minLength: 1, maxLength: 200}
+        group: {type: string, minLength: 1, maxLength: 200}
+        alias: {type: string, maxLength: 64}
+        note: {type: string, maxLength: 1000}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Account updated"}
+  - id: add_category
+    label: Add a category in Finlynq
+    summary: Adds a category.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [name, type]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        type: {type: string, enum: [expense, income, transfer]}
+        group: {type: string, minLength: 1, maxLength: 200}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Category created"}
+  - id: rename_category
+    label: Rename a category in Finlynq
+    summary: Gives a category a new name. Its entries stay in it.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [name, new_name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200, description: The name of a category in Finlynq}
+        new_name: {type: string, minLength: 1, maxLength: 200}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Category renamed"}
+  - id: add_rule
+    label: Add a rule in Finlynq
+    summary: Adds a rule that gives each new entry of a payee its category.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [payee, category]
+      properties:
+        payee: {type: string, minLength: 1, maxLength: 200, description: A part of the name of the shop or person}
+        category: {type: string, minLength: 1, maxLength: 200, description: The name of a category in Finlynq}
+        rename_to: {type: string, minLength: 1, maxLength: 200}
+        tags: {type: string, maxLength: 300, description: With commas between them}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Rule created"}
+  - id: delete_rule
+    label: Delete a rule in Finlynq
+    summary: Deletes one rule. Entries that it sorted stay as they are.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {type: integer, minimum: 1, description: The id in the report rules}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Rule deleted"}
+  - id: add_loan
+    label: Add a loan in Finlynq
+    summary: Adds a loan with its payment plan. Give the length in months or the payment.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [name, principal, annual_rate, start_date]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        principal: {type: number, exclusiveMinimum: 0, maximum: 1000000000}
+        start_date: {type: string, format: date, description: "As YYYY-MM-DD"}
+        currency: {type: string, pattern: "^[A-Z]{3}$", description: A code such as USD}
+        label: {type: string, maxLength: 200, description: Such as Mortgage or Car loan}
+        annual_rate: {type: number, minimum: 0, maximum: 1000, description: The yearly interest in percent}
+        term_months: {type: integer, minimum: 1, maximum: 1200}
+        payment_amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000}
+        payment_frequency: {type: string, enum: [weekly, biweekly, semi_monthly, monthly, quarterly, annual]}
+        extra_payment: {type: number, minimum: 0, maximum: 1000000000}
+        account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq}
+        note: {type: string, maxLength: 1000}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Loan created"}
+  - id: edit_loan
+    label: Change a loan in Finlynq
+    summary: Changes one loan. What you leave out stays as it is.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {type: integer, minimum: 1, description: The id in the report loans}
+        name: {type: string, minLength: 1, maxLength: 200}
+        annual_rate: {type: number, minimum: 0, maximum: 1000, description: The yearly interest in percent}
+        term_months: {type: integer, minimum: 1, maximum: 1200}
+        payment_amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000}
+        payment_frequency: {type: string, enum: [weekly, biweekly, semi_monthly, monthly, quarterly, annual]}
+        extra_payment: {type: number, minimum: 0, maximum: 1000000000}
+        account: {type: string, minLength: 1, maxLength: 200, description: The name of the account in Finlynq}
+        note: {type: string, maxLength: 1000}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Loan updated"}
+  - id: record_loan_interest
+    label: Save loan interest in Finlynq
+    summary: Books the interest of one payment of a loan. The payment itself is a transfer.
+    effect: owner_private
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [loan_id, period_date]
+      properties:
+        loan_id: {type: integer, minimum: 1, description: The id in the report loans}
+        period_date: {type: string, format: date, description: "The day of that payment in the report loan_schedule, as YYYY-MM-DD"}
+        amount: {type: number, exclusiveMinimum: 0, maximum: 1000000000}
+        category: {type: string, minLength: 1, maxLength: 200, description: The name of a category in Finlynq}
+    output:
+      type: object
+      required: [id, message]
+      properties: {id: {type: string}, message: {type: string}}
+    sample: {id: "1", message: "Interest booked"}
+  - id: report
+    label: Read a Finlynq report
+    summary: Gives one of Finlynq's own reports as data, such as subscriptions, loans, holdings or the forecast. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, enum: [categories, recurring, weekly_recap, cash_flow_forecast, spending_trends, unusual_spending, health_score, subscriptions, possible_subscriptions, budget_rules, splits, rules, suggest_category, loans, loan_schedule, debt_plan, holdings, holding, investment_performance, investment_returns, investment_insights, realized_gains, dividends, exchange_rate, convert, saved_views, reconciliation]}
+        options: {type: object, additionalProperties: true, description: The options of that report. The README lists them}
+    output:
+      type: object
+      required: [name, data]
+      properties:
+        name: {type: string}
+        data: {type: object, additionalProperties: true}
+    sample: {name: exchange_rate, data: {rate: 0.92}}
+  - id: weekly_recap
+    label: Get the weekly recap from Finlynq
+    summary: Gives what you spent and what came in during one week, also as text for a notice. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      properties:
+        date: {type: string, format: date, description: "The last day of the week, as YYYY-MM-DD. Today when left out"}
+    output:
+      type: object
+      required: [from, to, currency, spent, week_before, income, left, text]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        currency: {type: string}
+        spent: {type: number}
+        week_before: {type: number, description: Spent in the week before}
+        income: {type: number}
+        left: {type: number}
+        text: {type: string}
+    sample: {from: "2026-12-07", to: "2026-12-13", currency: USD, spent: 80, week_before: 95, income: 0, left: -80, text: "Spent: 80.00 USD"}
   - id: find_transactions
     label: Find transactions in Finlynq
     summary: Looks up transactions in Finlynq by payee, category or date. It changes nothing.
@@ -68,6 +571,8 @@ actions:
       properties:
         payee: {type: string, minLength: 1, maxLength: 200, description: A part of the name of the shop or person}
         category: {type: string, minLength: 1, maxLength: 200, description: The exact name of a category in Finlynq}
+        account: {type: string, minLength: 1, maxLength: 200, description: The exact name of an account in Finlynq}
+        tag: {type: string, minLength: 1, maxLength: 100}
         from: {type: string, format: date, description: "The first day, as YYYY-MM-DD"}
         to: {type: string, format: date, description: "The last day, as YYYY-MM-DD"}
         limit: {type: integer, minimum: 1, maximum: 50, description: How many to show. 20 when left out}
@@ -136,3 +641,88 @@ actions:
               spent: {type: number}
               left: {type: number}
     sample: {month: "2026-12", currency: USD, lines: [{name: Eating out, budgeted: 200, spent: 80, left: 120}]}
+  - id: income_and_spending
+    label: Look up income and spending in Finlynq
+    summary: Gives the income and the spending of a period, with a total for each category. It changes nothing.
+    effect: internal
+    inputs:
+      type: object
+      additionalProperties: false
+      required: [from, to]
+      properties:
+        from: {type: string, format: date, description: "The first day, as YYYY-MM-DD"}
+        to: {type: string, format: date, description: "The last day, as YYYY-MM-DD"}
+    output:
+      type: object
+      required: [currency, income, spending, categories]
+      properties:
+        currency: {type: string}
+        income: {type: number}
+        spending: {type: number}
+        categories:
+          type: array
+          items:
+            type: object
+            required: [name, kind, amount, count]
+            properties:
+              name: {type: string}
+              kind: {type: string, enum: [income, spending]}
+              amount: {type: number, description: Below zero when refunds were larger than the spending}
+              count: {type: integer}
+    sample: {currency: USD, income: 3000, spending: 80, categories: [{name: Salary, kind: income, amount: 3000, count: 1}, {name: Eating out, kind: spending, amount: 80, count: 6}]}
+  - id: net_worth
+    label: Look up net worth in Finlynq
+    summary: Gives what you own, what you owe and the difference. It changes nothing.
+    effect: internal
+    inputs: {type: object, additionalProperties: false, properties: {}}
+    output:
+      type: object
+      required: [currency, assets, debts, net]
+      properties:
+        currency: {type: string}
+        assets: {type: number}
+        debts: {type: number, description: Below zero when you owe money}
+        net: {type: number}
+    sample: {currency: USD, assets: 1250, debts: -200, net: 1050}
+  - id: goals
+    label: Look up goals in Finlynq
+    summary: Gives each savings goal and how far it is. It changes nothing.
+    effect: internal
+    inputs: {type: object, additionalProperties: false, properties: {}}
+    output:
+      type: object
+      required: [goals]
+      properties:
+        goals:
+          type: array
+          items:
+            type: object
+            required: [name, target, now, left, currency]
+            properties:
+              name: {type: string}
+              target: {type: number}
+              now: {type: number}
+              left: {type: number}
+              monthly: {type: number, description: What to save each month to get there in time}
+              currency: {type: string}
+              deadline: {type: string}
+    sample: {goals: [{name: Holiday, target: 1000, now: 400, left: 600, monthly: 100, currency: USD, deadline: "2027-06-01"}]}
+  - id: needs_attention
+    label: Look up what needs attention in Finlynq
+    summary: Gives the budgets that are overspent, large bills in the next seven days and entries with no category. It changes nothing.
+    effect: internal
+    inputs: {type: object, additionalProperties: false, properties: {}}
+    output:
+      type: object
+      required: [items, text]
+      properties:
+        text: {type: string, description: One line for each item. Empty when there is nothing}
+        items:
+          type: array
+          items:
+            type: object
+            required: [title, severity]
+            properties:
+              title: {type: string}
+              severity: {type: string}
+    sample: {text: Eating out over budget, items: [{title: Eating out over budget, severity: warning}]}

@@ -32,6 +32,22 @@ def main() -> int:
         found = fin.find_transactions(ctx, {"limit": 5})["transactions"]
         print("transactions:", len(found), "| with a payee:", sum(bool(t["payee"]) for t in found))
         print("budget lines this month:", len(fin.month_budget(ctx, {"month": f"{dt.date.today():%Y-%m}"})["lines"]))
+        today = dt.date.today()
+        for name, inputs, count in (("income_and_spending", {"from": f"{today:%Y-%m}-01", "to": f"{today:%Y-%m-%d}"}, "categories"), ("net_worth", {}, None),
+                                    ("goals", {}, "goals"), ("needs_attention", {}, "items"), ("weekly_recap", {}, None)):
+            try:
+                out = getattr(fin, name)(ctx, inputs)
+                print(f"{name}:", len(out[count]) if count else "ok")
+            except fin.Refused as e:
+                print(f"{name}: refused, {e}")
+        needs = {"spending_trends": {"period": "monthly"}, "exchange_rate": {"from": "USD", "to": "EUR"}, "convert": {"amount": 1, "from": "USD", "to": "EUR"}, "suggest_category": {"payee": "Cafe"}}
+        skipped = {"splits", "budget_rules", "loan_schedule", "holding"}  # each needs an id or a name from your books
+        for name in sorted(set(fin.REPORTS) - skipped):
+            try:
+                fin.report(ctx, {"name": name, "options": needs.get(name, {})})
+                print(f"report {name}: ok")
+            except fin.Refused as e:
+                print(f"report {name}: refused, {e}")
         if options:
             row = {"amount": -1, "payee": "Texzel test", "account_id": int(options[0].value), "external_id": "texzel-try"}
             out = fin.call(ctx, "manage_transactions", {"op": "record", "dryRun": True, "transactions": [row]})

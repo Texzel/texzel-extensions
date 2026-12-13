@@ -9,7 +9,7 @@ Texzel is a self-hosted server that turns recordings into transcripts, tasks and
 | Extension | What it does |
 |---|---|
 | [CalDAV](src/caldav) | Syncs tasks and reads events from Nextcloud, Radicale, Fastmail and others |
-| [Finlynq](src/finlynq) | Saves expenses and income to your own Finlynq server, and looks up balances and the budget |
+| [Finlynq](src/finlynq) | Keeps the books on your own Finlynq server: entries, budgets, goals, subscriptions, loans and investments |
 | [Microsoft](src/microsoft) | Syncs tasks with Microsoft To Do and reads the Outlook calendar |
 | [Notifications](src/notifications) | Sends notices to ntfy or Apprise |
 | [Obsidian](src/obsidian) | Writes Texzel notes without touching your own text |
@@ -20,24 +20,46 @@ Each folder has its own README with the setup, the settings, the permissions and
 
 All of them except Finlynq already ship inside the Texzel server, so you do not install those from here.
 
-## Status
+## Build
 
-There are no signed releases yet. They start once the project's signing key is in place. Texzel servers cannot add extension repos by address yet either, so for now you build a package and install it yourself.
+You need Python 3.12 or 3.13 and git.
 
-## Build and install one
+1. Get the source and run the checks. This also makes `.venv` with the [Texzel extension SDK](https://github.com/Texzel/texzel-ext).
 
-You need Python 3.12 or 3.13, git, and a Texzel server that runs in Docker.
+   ```sh
+   git clone https://github.com/Texzel/texzel-extensions
+   cd texzel-extensions
+   tools/ci.sh
+   ```
 
-```sh
-git clone https://github.com/Texzel/texzel-extensions
-cd texzel-extensions
-tools/ci.sh
-cd src/finlynq
-../../.venv/bin/texzel ext package --out ../../dist
-../../.venv/bin/texzel ext install ../../dist/finlynq-0.1.0.tzx --server https://texzel.example.com
-```
+2. Build the package of one extension, here Finlynq.
 
-`tools/ci.sh` makes `.venv` with the [Texzel extension SDK](https://github.com/Texzel/texzel-ext) and runs every test. `texzel ext install` reads a full access token from `TEXZEL_TOKEN`. Nothing runs until you confirm the permissions in Settings, Extensions.
+   ```sh
+   .venv/bin/texzel ext package --path src/finlynq --out dist
+   ```
+
+The package is `dist/finlynq-0.1.0.tzx`. The command prints its SHA-256.
+
+## Install
+
+You need a Texzel server that runs in Docker, a package from the step above, and a full access token of that server.
+
+1. Send the package to your server.
+
+   ```sh
+   read -rs TEXZEL_TOKEN && export TEXZEL_TOKEN
+   .venv/bin/texzel ext install dist/finlynq-0.1.0.tzx --server https://texzel.example.com
+   ```
+
+2. In Texzel, open Settings, then Extensions, then Installed. The extension waits for you there, and nothing of it has run yet.
+3. Read the permissions, type the id of the extension (`finlynq`) and press Install.
+4. Fill in the settings, sign in and press Test.
+
+To update, build the newer version and install it the same way.
+
+## Signed releases
+
+Packages that you build yourself have no signature, so Texzel shows them as "Unlisted, not reviewed". Signed packages, and a catalog that a Texzel server can add by its address, are the next step for this repository.
 
 ## Add or change an extension
 
