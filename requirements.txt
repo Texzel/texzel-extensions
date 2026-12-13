@@ -1,5 +1,5 @@
 # The Texzel extension SDK, pinned to a release tag. Change the tag to move to a newer SDK.
-texzel-ext @ git+https://github.com/Texzel/texzel-ext@v0.6.0
+texzel-ext @ git+https://github.com/Texzel/texzel-ext@v0.6.1
 # The SDK needs this package, which is not on PyPI yet. pip cannot find it without this line.
 # With uv, add --no-sources: uv pip install --no-sources -r requirements.txt
 texzel-proto @ git+https://github.com/Texzel/texzel-proto@v1.0.1
