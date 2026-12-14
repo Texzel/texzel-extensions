@@ -1,0 +1,26 @@
+id: finlynq
+name: Finlynq
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Keeps your own Finlynq books. Saves and corrects entries, and handles budgets, goals, subscriptions, loans and investments.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 0.1.0
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: moderate
+  commit: c010633b6caac73d87d282ebdb6fedf8a09800e5
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/finlynq-v0.1.0/finlynq-0.1.0.tzx
+  sha256: 817e41294d6d07428e36a24d22c336333f9f8a945340b1dc65742f156a195555
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/finlynq-v0.1.0/finlynq-0.1.0.tzx.minisig
+  permissions:
+    data: []
+    network:
+    - '{settings.url}'
+    hooks: []
+    outward_actions: []
