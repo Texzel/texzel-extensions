@@ -1,0 +1,29 @@
+id: vikunja
+name: Vikunja
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Syncs your confirmed tasks with a Vikunja project. Adds, finds, completes and comments on tasks.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 0.1.0
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: moderate
+  commit: db56b3924ca77e7fd238825212220b2c6c87353a
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/vikunja-v0.1.0/vikunja-0.1.0.tzx
+  sha256: d9679e40acb40f268837824a2edf58652d28de01d2fe810f97c1744c8fdd50a3
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/vikunja-v0.1.0/vikunja-0.1.0.tzx.minisig
+  permissions:
+    data:
+    - tasks:read
+    - tasks:write
+    network:
+    - '{settings.url}'
+    hooks: []
+    outward_actions:
+    - comment_task
