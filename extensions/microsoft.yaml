@@ -1,0 +1,30 @@
+id: microsoft
+name: Microsoft
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Sends your confirmed tasks to Microsoft To Do, brings back what you finish there, and reads your Outlook calendar events.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 1.0.1
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: moderate
+  commit: ed8d93b42a6a07b8efe56d834abc71c3ad8034d9
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/microsoft-v1.0.1/microsoft-1.0.1.tzx
+  sha256: ca1396aeb4165af928ce0dda9e10ebf8db2cb17fdedabc8e5fd290947705feeb
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/microsoft-v1.0.1/microsoft-1.0.1.tzx.minisig
+  permissions:
+    data:
+    - calendar:read
+    - tasks:read
+    - tasks:write
+    network:
+    - graph.microsoft.com
+    - login.microsoftonline.com
+    hooks: []
+    outward_actions: []
