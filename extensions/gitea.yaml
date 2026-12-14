@@ -1,0 +1,29 @@
+id: gitea
+name: Gitea
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Creates, finds, comments on and closes issues on your own Gitea server, and lists your repositories.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 0.1.0
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: moderate
+  commit: 596e7f227dfff3c1c6038997552a705897692e0e
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/gitea-v0.1.0/gitea-0.1.0.tzx
+  sha256: 53c530c53a6ec4a41f68a1d29b1aac2a39e4d75da5a876d95c27019fde463a1c
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/gitea-v0.1.0/gitea-0.1.0.tzx.minisig
+  permissions:
+    data: []
+    network:
+    - '{settings.url}'
+    hooks: []
+    outward_actions:
+    - close_issue
+    - comment_issue
+    - create_issue
