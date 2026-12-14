@@ -1,0 +1,28 @@
+id: todoist
+name: Todoist
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Sends your confirmed tasks to a Todoist project, and marks them done when you finish them in Todoist.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 1.0.1
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: safe
+  commit: 610a53c4560d7f1f01755f39dcbb7a9ba3a08217
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/todoist-v1.0.1/todoist-1.0.1.tzx
+  sha256: fe70e51a6ae3e0ea09ede3e0ec1a3223f506881d37e5ae2c039a3dfe28fc30fc
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/todoist-v1.0.1/todoist-1.0.1.tzx.minisig
+  permissions:
+    data:
+    - tasks:read
+    - tasks:write
+    network:
+    - api.todoist.com
+    hooks: []
+    outward_actions: []
