@@ -1,0 +1,25 @@
+id: obsidian
+name: Obsidian
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Makes the text of your Obsidian note for a recording, and keeps your own words in it byte for byte.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 1.0.1
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: safe
+  commit: 7b69e077d484e147168e952c7136ec66a3210880
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/obsidian-v1.0.1/obsidian-1.0.1.tzx
+  sha256: 2847bd580b66c373e084234bf3b378812f8a72a74aecbb685966ec2f9628b3cc
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/obsidian-v1.0.1/obsidian-1.0.1.tzx.minisig
+  permissions:
+    data: []
+    network: []
+    hooks: []
+    outward_actions: []
