@@ -1,0 +1,29 @@
+id: webhooks
+name: Webhooks
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Sends events to an address you choose, signed the Standard Webhooks way.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 1.1.1
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: moderate
+  commit: 2a0b4c5cfcc2440d609279e584cdd9bab9e43d52
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/webhooks-v1.1.1/webhooks-1.1.1.tzx
+  sha256: 96fa6d6f034c3bac9a54865ff111ff9c7345830134af43b981a0181395f58d4a
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/webhooks-v1.1.1/webhooks-1.1.1.tzx.minisig
+  permissions:
+    data:
+    - recordings:read
+    - tasks:read
+    network:
+    - '{settings.url}'
+    hooks: []
+    outward_actions:
+    - send
