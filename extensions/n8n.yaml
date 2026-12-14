@@ -1,0 +1,28 @@
+id: n8n
+name: n8n
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Starts your n8n workflows through their webhooks, lists workflows and recent runs, and turns a workflow on or off.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 0.1.0
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: moderate
+  commit: ad4dbe9b9e9394c1eed07e276e930005ecb75c2e
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/n8n-v0.1.0/n8n-0.1.0.tzx
+  sha256: c77bad4707593ebe1b645f575bab7c024c3b8611f077262c5c874a5764714f2e
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/n8n-v0.1.0/n8n-0.1.0.tzx.minisig
+  permissions:
+    data: []
+    network:
+    - '{settings.url}'
+    hooks: []
+    outward_actions:
+    - run_workflow
+    - set_workflow_active
