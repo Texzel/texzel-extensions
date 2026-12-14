@@ -1,0 +1,28 @@
+id: notifications
+name: Notifications
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Sends a notice to your own ntfy topic or Apprise server.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 1.0.1
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: moderate
+  commit: ca2554faf92569f2e1b40b01b1efeb94bfc2dc6c
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/notifications-v1.0.1/notifications-1.0.1.tzx
+  sha256: 3d3e02a6c2e52b1d12749efade1feee033299b86357446261a175c29aa2a194e
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/notifications-v1.0.1/notifications-1.0.1.tzx.minisig
+  permissions:
+    data: []
+    network:
+    - '{settings.apprise_url}'
+    - '{settings.ntfy_url}'
+    hooks: []
+    outward_actions:
+    - send
