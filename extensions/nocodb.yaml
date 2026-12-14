@@ -1,0 +1,26 @@
+id: nocodb
+name: NocoDB
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Adds, finds and updates rows in your own NocoDB server, and shows what each table holds.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 0.1.0
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: moderate
+  commit: c48ea1bf35c2290e6965765cff53f6dcbd8a8337
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/nocodb-v0.1.0/nocodb-0.1.0.tzx
+  sha256: 09820c6a66bbfe0fec40b4f9c321ae7a7c9360578944e04865778adfe87fd8c8
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/nocodb-v0.1.0/nocodb-0.1.0.tzx.minisig
+  permissions:
+    data: []
+    network:
+    - '{settings.url}'
+    hooks: []
+    outward_actions: []
