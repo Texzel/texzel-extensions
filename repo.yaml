@@ -6,7 +6,7 @@ maintainer:
   name: Texzel
   url: https://texzel.com
 homepage: https://github.com/Texzel/texzel-extensions
-# The public key of this repo. The publish workflow does nothing while the placeholder is here.
-key: PASTE_YOUR_PUBLIC_KEY_HERE
+# The public key of this repo. Texzel checks every list and package against it.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
 # Days until repo.json expires (the weekly publish job renews it), so a mirror cannot hide a revocation behind an old list.
 expires_days: 30
