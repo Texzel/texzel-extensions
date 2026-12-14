@@ -1,0 +1,27 @@
+id: wordpress
+name: WordPress
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Writes draft posts on your own WordPress site, edits them, publishes them when you say so, and finds and reads posts.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 0.1.0
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: moderate
+  commit: aa033aedb1dca3e16b0079587a1b127aef589058
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/wordpress-v0.1.0/wordpress-0.1.0.tzx
+  sha256: 0a3fa8f8e166dce621a68d8b654470b79091cc7dffbf19bac8b857e696b340ba
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/wordpress-v0.1.0/wordpress-0.1.0.tzx.minisig
+  permissions:
+    data: []
+    network:
+    - '{settings.url}'
+    hooks: []
+    outward_actions:
+    - publish_post
