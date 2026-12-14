@@ -1,0 +1,28 @@
+id: mattermost
+name: Mattermost
+kind: code
+author:
+  name: Texzel
+  url: https://texzel.com
+source: https://github.com/Texzel/texzel-extensions
+licence: Apache-2.0
+summary: Posts messages to your own Mattermost server, finds messages, lists channels, and tells a channel about finished recordings.
+key: RWQkBlHE3s+7vSUkCqP8hclJ7wXR9cOV1EkdTpopjxOduX9u85jjVFSr
+versions:
+- version: 0.1.0
+  released: '2026-12-14'
+  texzel: '>=0.1'
+  level: community
+  risk: moderate
+  commit: 83af013bdeb248c1d347da3f8c5905bf65e3f4c5
+  artifact: https://github.com/Texzel/texzel-extensions/releases/download/mattermost-v0.1.0/mattermost-0.1.0.tzx
+  sha256: 3615e352d00511aa911792f6ee5e5bf02ac72deea8823e9ffed664335ef76883
+  signature: https://github.com/Texzel/texzel-extensions/releases/download/mattermost-v0.1.0/mattermost-0.1.0.tzx.minisig
+  permissions:
+    data:
+    - recordings:read
+    network:
+    - '{settings.url}'
+    hooks: []
+    outward_actions:
+    - send_message
