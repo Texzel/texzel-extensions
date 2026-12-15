@@ -6,6 +6,13 @@ Texzel is a self-hosted server that turns recordings into transcripts, tasks and
 
 ## Extensions
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/extensions-dark.png">
+    <img src="docs/img/extensions-light.png" alt="The 13 extensions as tiles: CalDAV, Finlynq, Gitea, Mattermost, Microsoft, n8n, NocoDB, Notifications, Obsidian, Todoist, Vikunja, Webhooks and WordPress" width="90%">
+  </picture>
+</p>
+
 | Extension | What it does | Included in Texzel |
 |---|---|---|
 | [CalDAV](src/caldav) | Keeps your Texzel tasks and a task list on Nextcloud, Radicale, Fastmail or another CalDAV server in step, in both directions. Reads your calendar so that Texzel knows which meeting a recording belongs to, and adds a calendar entry when a memo asks for one. | Yes |
@@ -56,7 +63,13 @@ You need a Texzel server that runs in Docker, a package from the step above, and
    ```
 
 2. In Texzel, open Settings, then Extensions, then Installed. The extension waits for you there with the label "Unlisted, not reviewed", because a package that you build yourself has no signature.
-3. Read the permissions, type the id of the extension (`finlynq`) and press Install.
+3. Read the permissions, type the id of the extension (`finlynq`) and press Install. The permission screen of a signed official extension looks like this, here Todoist.
+
+   <picture>
+     <source media="(prefers-color-scheme: dark)" srcset="docs/img/permissions-dark.webp">
+     <img src="docs/img/permissions-light.webp" alt="The Texzel screen before an install: Todoist 1.0.1, level Safe, waiting for you, with the permissions Read your tasks, Add and change your tasks and Connect to api.todoist.com, and an Install button" width="80%">
+   </picture>
+
 4. Fill in the settings, sign in and press Test.
 
 To update, build the newer version and install it the same way.
